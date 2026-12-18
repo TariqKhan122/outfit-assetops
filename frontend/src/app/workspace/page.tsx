@@ -23,6 +23,9 @@ export default async function Workspace() {
         {roles.length > 0 && (
           <Link href="/workspace/procurement">Open procurement</Link>
         )}
+        {roles.length > 0 && (
+          <Link href="/workspace/custody">Employee requests and custody</Link>
+        )}
         <SignOut />
       </div>
       {roles.length ? (

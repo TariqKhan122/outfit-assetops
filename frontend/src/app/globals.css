@@ -561,3 +561,19 @@ body {
 .procurement-form :is(input, textarea, select) {
   width: 100%;
 }
+
+.custody-checkbox {
+  display: flex !important;
+  flex-direction: row;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.custody-checkbox input[type="checkbox"] {
+  width: auto;
+  min-height: auto;
+}
+
+.custody-record > summary {
+  line-height: 1.8;
+}
