@@ -1,14 +1,10 @@
-import "reflect-metadata";
-import { NestFactory } from "@nestjs/core";
-import { AppModule } from "./app.module";
+import { createApp } from "./create-app";
 import { readEnvironment } from "./config/environment";
 
 async function bootstrap() {
   const { host, port } = readEnvironment(process.env);
-  const app = await NestFactory.create(AppModule);
-  app.getHttpAdapter().getInstance().disable("x-powered-by");
+  const app = await createApp();
   app.enableShutdownHooks();
-  app.setGlobalPrefix("api/v1");
   await app.listen(port, host);
 }
 

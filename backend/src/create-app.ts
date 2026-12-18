@@ -1,0 +1,47 @@
+import "reflect-metadata";
+import { randomUUID } from "node:crypto";
+import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
+import helmet from "helmet";
+import { AppModule } from "./app.module";
+import { readApplicationEnvironment } from "./config/application";
+import { HttpErrors } from "./config/http-errors";
+
+interface HeaderResponse {
+  setHeader(name: string, value: string): void;
+}
+
+export async function createApp(logger: false | undefined = undefined) {
+  readApplicationEnvironment(process.env);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    logger,
+    bodyParser: false,
+    abortOnError: false,
+  });
+  app.use(helmet());
+  app.use((_request: unknown, response: HeaderResponse, next: () => void) => {
+    response.setHeader("X-Request-Id", randomUUID());
+    response.setHeader("Cache-Control", "no-store");
+    next();
+  });
+  app.useBodyParser("json", { limit: "256kb" });
+  app.getHttpAdapter().getInstance().disable("x-powered-by");
+  app.useGlobalFilters(new HttpErrors());
+  app.setGlobalPrefix("api/v1");
+  const config = new DocumentBuilder()
+    .setTitle("Outfit AssetOps API")
+    .setDescription(
+      "Versioned contract for health, identity, access management and directory.",
+    )
+    .setVersion("1.0.0")
+    .addCookieAuth("assetops_session")
+    .build();
+  SwaggerModule.setup(
+    "api/v1/docs",
+    app,
+    () => SwaggerModule.createDocument(app, config),
+    { ui: false, raw: ["json"] },
+  );
+  return app;
+}

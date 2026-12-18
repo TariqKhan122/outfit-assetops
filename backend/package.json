@@ -6,6 +6,11 @@
     "@nestjs/common": "11.2.14",
     "@nestjs/core": "11.2.14",
     "@nestjs/platform-express": "11.2.14",
+    "@nestjs/swagger": "11.4.8",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "csv-parse": "7.0.3",
+    "helmet": "9.0.0",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2"
   },
@@ -13,6 +18,7 @@
     "@eslint/js": "9.39.5",
     "@types/node": "24.19.5",
     "eslint": "9.39.5",
+    "prisma": "7.10.1",
     "typescript": "5.9.3",
     "typescript-eslint": "8.76.0"
   },
@@ -22,6 +28,19 @@
     "lint": "eslint . --max-warnings=0",
     "dev": "npm run build && npm start",
     "start": "node --env-file-if-exists=.env dist/main.js",
-    "test": "node --test dist/config/environment.test.js"
+    "test": "node --test dist/config/environment.test.js",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
+    "db:validate": "prisma validate",
+    "prebuild": "npm run db:generate",
+    "pretypecheck": "npm run db:generate",
+    "test:integration": "node --test dist/test/identity.integration.js",
+    "db:bootstrap-admin": "node --env-file-if-exists=.env dist/database/bootstrap-admin.js"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.6"
+    }
   }
 }

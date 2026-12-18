@@ -1,0 +1,796 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum RoleCode {
+  ADMIN
+  INVENTORY
+  PROCUREMENT
+  MANAGER
+  IT
+  EMPLOYEE
+  AUDITOR
+}
+
+enum TokenPurpose {
+  INVITE
+  RESET
+}
+
+enum TrackingType {
+  SERIALIZED
+  CONSUMABLE
+}
+
+enum RequestStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  PARTIALLY_FULFILLED
+  FULFILLED
+  CANCELLED
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  APPROVED
+  ISSUED
+  PARTIALLY_RECEIVED
+  CLOSED
+  CANCELLED
+}
+
+enum AssetState {
+  RECEIVED
+  IN_STOCK
+  ASSIGNED
+  RETURN_INSPECTION
+  QUARANTINED
+  IN_MAINTENANCE
+  RETIRED
+  LOST
+}
+
+enum AssetCondition {
+  NEW
+  GOOD
+  FAIR
+  DAMAGED
+  UNSERVICEABLE
+}
+
+enum MovementKind {
+  OPENING
+  RECEIPT
+  ISSUE
+  TRANSFER
+  ADJUSTMENT
+  REVERSAL
+  RETURN
+}
+
+enum CountStatus {
+  DRAFT
+  COUNTING
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum TicketStatus {
+  OPEN
+  TRIAGED
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+  CANCELLED
+}
+
+enum ApprovalDecision {
+  APPROVED
+  REJECTED
+}
+
+enum AttachmentStatus {
+  PENDING_SCAN
+  SAFE
+  REJECTED
+}
+
+model Site {
+  id                  String          @id @default(uuid()) @db.Uuid
+  code                String          @unique
+  name                String
+  timeZone            String          @default("Asia/Karachi")
+  currency            String          @default("PKR") @db.Char(3)
+  archivedAt          DateTime?       @db.Timestamptz(3)
+  locationBySite      Location[]      @relation("Location_site")
+  departmentBySite    Department[]    @relation("Department_site")
+  employeeBySite      Employee[]      @relation("Employee_site")
+  roleGrantBySite     RoleGrant[]     @relation("RoleGrant_site")
+  purchaseOrderBySite PurchaseOrder[] @relation("PurchaseOrder_site")
+  auditEventBySite    AuditEvent[]    @relation("AuditEvent_site")
+}
+
+model Location {
+  id                          String             @id @default(uuid()) @db.Uuid
+  siteId                      String             @db.Uuid
+  parentId                    String?            @db.Uuid
+  code                        String
+  name                        String
+  archivedAt                  DateTime?          @db.Timestamptz(3)
+  site                        Site               @relation("Location_site", fields: [siteId], references: [id], onDelete: Restrict)
+  parent                      Location?          @relation("Location_parent", fields: [parentId, siteId], references: [id, siteId], onDelete: Restrict)
+  locationByParent            Location[]         @relation("Location_parent")
+  employeeByLocation          Employee[]         @relation("Employee_location")
+  roleGrantByLocation         RoleGrant[]        @relation("RoleGrant_location")
+  reorderRuleByLocation       ReorderRule[]      @relation("ReorderRule_location")
+  receiptByLocation           Receipt[]          @relation("Receipt_location")
+  assetByLocation             Asset[]            @relation("Asset_location")
+  stockBalanceByLocation      StockBalance[]     @relation("StockBalance_location")
+  transferBySource            Transfer[]         @relation("Transfer_source")
+  transferByDestination       Transfer[]         @relation("Transfer_destination")
+  returnInspectionByLocation  ReturnInspection[] @relation("ReturnInspection_location")
+  fulfillmentBySourceLocation Fulfillment[]      @relation("Fulfillment_sourceLocation")
+  stockCountByLocation        StockCount[]       @relation("StockCount_location")
+
+  @@unique([siteId, code])
+  @@unique([id, siteId])
+  @@index([parentId])
+}
+
+model Department {
+  id                          String            @id @default(uuid()) @db.Uuid
+  siteId                      String            @db.Uuid
+  code                        String
+  name                        String
+  archivedAt                  DateTime?         @db.Timestamptz(3)
+  site                        Site              @relation("Department_site", fields: [siteId], references: [id], onDelete: Restrict)
+  employeeByDepartment        Employee[]        @relation("Employee_department")
+  roleGrantByDepartment       RoleGrant[]       @relation("RoleGrant_department")
+  employeeRequestByDepartment EmployeeRequest[] @relation("EmployeeRequest_department")
+  purchaseRequestByDepartment PurchaseRequest[] @relation("PurchaseRequest_department")
+  fulfillmentByDepartment     Fulfillment[]     @relation("Fulfillment_department")
+  auditEventByDepartment      AuditEvent[]      @relation("AuditEvent_department")
+
+  @@unique([siteId, code])
+  @@unique([id, siteId])
+}
+
+model Employee {
+  id                         String            @id @default(uuid()) @db.Uuid
+  employeeNumber             String            @unique
+  displayName                String
+  email                      String            @unique
+  siteId                     String            @db.Uuid
+  departmentId               String            @db.Uuid
+  locationId                 String?           @db.Uuid
+  archivedAt                 DateTime?         @db.Timestamptz(3)
+  site                       Site              @relation("Employee_site", fields: [siteId], references: [id], onDelete: Restrict)
+  department                 Department        @relation("Employee_department", fields: [departmentId, siteId], references: [id, siteId], onDelete: Restrict)
+  location                   Location?         @relation("Employee_location", fields: [locationId, siteId], references: [id, siteId], onDelete: Restrict)
+  userByEmployee             User?             @relation("User_employee")
+  employeeRequestByRequester EmployeeRequest[] @relation("EmployeeRequest_requester")
+  assignmentByEmployee       Assignment[]      @relation("Assignment_employee")
+
+  @@index([siteId, departmentId])
+  @@index([departmentId])
+  @@index([locationId])
+}
+
+model Role {
+  id              String      @id @default(uuid()) @db.Uuid
+  code            RoleCode    @unique
+  roleGrantByRole RoleGrant[] @relation("RoleGrant_role")
+}
+
+model User {
+  id                          String              @id @default(uuid()) @db.Uuid
+  email                       String              @unique
+  passwordHash                String?
+  employeeId                  String?             @unique @db.Uuid
+  active                      Boolean             @default(true)
+  createdAt                   DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt                   DateTime            @updatedAt @db.Timestamptz(3)
+  employee                    Employee?           @relation("User_employee", fields: [employeeId], references: [id], onDelete: Restrict)
+  roleGrantByUser             RoleGrant[]         @relation("RoleGrant_user")
+  sessionByUser               Session[]           @relation("Session_user")
+  accessTokenByUser           AccessToken[]       @relation("AccessToken_user")
+  purchaseRequestByRequester  PurchaseRequest[]   @relation("PurchaseRequest_requester")
+  receiptByPostedBy           Receipt[]           @relation("Receipt_postedBy")
+  assetEventByActor           AssetEvent[]        @relation("AssetEvent_actor")
+  transferByActor             Transfer[]          @relation("Transfer_actor")
+  stockMovementByActor        StockMovement[]     @relation("StockMovement_actor")
+  assignmentByIssuer          Assignment[]        @relation("Assignment_issuer")
+  returnInspectionByInspector ReturnInspection[]  @relation("ReturnInspection_inspector")
+  fulfillmentByActor          Fulfillment[]       @relation("Fulfillment_actor")
+  stockCountByCreatedBy       StockCount[]        @relation("StockCount_createdBy")
+  maintenanceTicketByOpenedBy MaintenanceTicket[] @relation("MaintenanceTicket_openedBy")
+  maintenanceTicketByAssignee MaintenanceTicket[] @relation("MaintenanceTicket_assignee")
+  serviceEventByActor         ServiceEvent[]      @relation("ServiceEvent_actor")
+  approvalByRequester         Approval[]          @relation("Approval_requester")
+  approvalByDecidedBy         Approval[]          @relation("Approval_decidedBy")
+  notificationByUser          Notification[]      @relation("Notification_user")
+  auditEventByActor           AuditEvent[]        @relation("AuditEvent_actor")
+  attachmentByUploader        Attachment[]        @relation("Attachment_uploader")
+
+  @@index([employeeId])
+}
+
+model RoleGrant {
+  id           String      @id @default(uuid()) @db.Uuid
+  userId       String      @db.Uuid
+  roleId       String      @db.Uuid
+  siteId       String?     @db.Uuid
+  departmentId String?     @db.Uuid
+  locationId   String?     @db.Uuid
+  user         User        @relation("RoleGrant_user", fields: [userId], references: [id], onDelete: Restrict)
+  role         Role        @relation("RoleGrant_role", fields: [roleId], references: [id], onDelete: Restrict)
+  site         Site?       @relation("RoleGrant_site", fields: [siteId], references: [id], onDelete: Restrict)
+  department   Department? @relation("RoleGrant_department", fields: [departmentId, siteId], references: [id, siteId], onDelete: Restrict)
+  location     Location?   @relation("RoleGrant_location", fields: [locationId, siteId], references: [id, siteId], onDelete: Restrict)
+
+  @@unique([userId, roleId, siteId, departmentId, locationId], map: "RoleGrant_scope_unique")
+  @@index([userId])
+  @@index([departmentId])
+  @@index([locationId])
+  @@index([roleId])
+  @@index([siteId])
+}
+
+model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  tokenHash String    @unique @db.Char(64)
+  userId    String    @db.Uuid
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime  @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  user      User      @relation("Session_user", fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, expiresAt])
+}
+
+model AccessToken {
+  id        String       @id @default(uuid()) @db.Uuid
+  tokenHash String       @unique @db.Char(64)
+  userId    String       @db.Uuid
+  purpose   TokenPurpose
+  expiresAt DateTime     @db.Timestamptz(3)
+  usedAt    DateTime?    @db.Timestamptz(3)
+  user      User         @relation("AccessToken_user", fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, purpose])
+}
+
+model AuthThrottle {
+  key          String   @id @db.Char(64)
+  attempts     Int
+  windowEndsAt DateTime @db.Timestamptz(3)
+}
+
+model Category {
+  id             String    @id @default(uuid()) @db.Uuid
+  code           String    @unique
+  name           String
+  archivedAt     DateTime? @db.Timestamptz(3)
+  itemByCategory Item[]    @relation("Item_category")
+}
+
+model Item {
+  id                        String                @id @default(uuid()) @db.Uuid
+  categoryId                String                @db.Uuid
+  sku                       String                @unique
+  name                      String
+  description               String?
+  unit                      String
+  tracking                  TrackingType
+  archivedAt                DateTime?             @db.Timestamptz(3)
+  category                  Category              @relation("Item_category", fields: [categoryId], references: [id], onDelete: Restrict)
+  reorderRuleByItem         ReorderRule[]         @relation("ReorderRule_item")
+  requestLineByItem         RequestLine[]         @relation("RequestLine_item")
+  purchaseRequestLineByItem PurchaseRequestLine[] @relation("PurchaseRequestLine_item")
+  purchaseOrderLineByItem   PurchaseOrderLine[]   @relation("PurchaseOrderLine_item")
+  assetByItem               Asset[]               @relation("Asset_item")
+  stockBalanceByItem        StockBalance[]        @relation("StockBalance_item")
+
+  @@index([categoryId])
+}
+
+model Vendor {
+  id                        String              @id @default(uuid()) @db.Uuid
+  name                      String
+  email                     String?
+  phone                     String?
+  archivedAt                DateTime?           @db.Timestamptz(3)
+  purchaseOrderByVendor     PurchaseOrder[]     @relation("PurchaseOrder_vendor")
+  maintenanceTicketByVendor MaintenanceTicket[] @relation("MaintenanceTicket_vendor")
+}
+
+model ReorderRule {
+  id         String   @id @default(uuid()) @db.Uuid
+  itemId     String   @db.Uuid
+  locationId String   @db.Uuid
+  threshold  Int
+  item       Item     @relation("ReorderRule_item", fields: [itemId], references: [id], onDelete: Restrict)
+  location   Location @relation("ReorderRule_location", fields: [locationId], references: [id], onDelete: Restrict)
+
+  @@unique([itemId, locationId])
+  @@index([locationId])
+}
+
+model EmployeeRequest {
+  id                   String        @id @default(uuid()) @db.Uuid
+  requesterId          String        @db.Uuid
+  departmentId         String        @db.Uuid
+  status               RequestStatus @default(DRAFT)
+  reason               String
+  createdAt            DateTime      @default(now()) @db.Timestamptz(3)
+  requester            Employee      @relation("EmployeeRequest_requester", fields: [requesterId], references: [id], onDelete: Restrict)
+  department           Department    @relation("EmployeeRequest_department", fields: [departmentId], references: [id], onDelete: Restrict)
+  requestLineByRequest RequestLine[] @relation("RequestLine_request")
+  approvalByRequest    Approval[]    @relation("Approval_request")
+
+  @@index([departmentId, status])
+  @@index([requesterId])
+}
+
+model RequestLine {
+  id                                       String                @id @default(uuid()) @db.Uuid
+  requestId                                String                @db.Uuid
+  itemId                                   String                @db.Uuid
+  requested                                Int
+  approved                                 Int                   @default(0)
+  request                                  EmployeeRequest       @relation("RequestLine_request", fields: [requestId], references: [id], onDelete: Restrict)
+  item                                     Item                  @relation("RequestLine_item", fields: [itemId], references: [id], onDelete: Restrict)
+  purchaseRequestLineByEmployeeRequestLine PurchaseRequestLine[] @relation("PurchaseRequestLine_employeeRequestLine")
+  fulfillmentByRequestLine                 Fulfillment[]         @relation("Fulfillment_requestLine")
+
+  @@index([itemId])
+  @@index([requestId])
+}
+
+model PurchaseRequest {
+  id                           String                @id @default(uuid()) @db.Uuid
+  departmentId                 String                @db.Uuid
+  requesterId                  String                @db.Uuid
+  status                       RequestStatus         @default(DRAFT)
+  reason                       String
+  createdAt                    DateTime              @default(now()) @db.Timestamptz(3)
+  department                   Department            @relation("PurchaseRequest_department", fields: [departmentId], references: [id], onDelete: Restrict)
+  requester                    User                  @relation("PurchaseRequest_requester", fields: [requesterId], references: [id], onDelete: Restrict)
+  purchaseRequestLineByRequest PurchaseRequestLine[] @relation("PurchaseRequestLine_request")
+  approvalByPurchaseRequest    Approval[]            @relation("Approval_purchaseRequest")
+
+  @@index([departmentId, status])
+  @@index([requesterId])
+}
+
+model PurchaseRequestLine {
+  id                             String              @id @default(uuid()) @db.Uuid
+  requestId                      String              @db.Uuid
+  employeeRequestLineId          String?             @db.Uuid
+  itemId                         String              @db.Uuid
+  requested                      Int
+  approved                       Int                 @default(0)
+  request                        PurchaseRequest     @relation("PurchaseRequestLine_request", fields: [requestId], references: [id], onDelete: Restrict)
+  employeeRequestLine            RequestLine?        @relation("PurchaseRequestLine_employeeRequestLine", fields: [employeeRequestLineId], references: [id], onDelete: Restrict)
+  item                           Item                @relation("PurchaseRequestLine_item", fields: [itemId], references: [id], onDelete: Restrict)
+  purchaseOrderLineByRequestLine PurchaseOrderLine[] @relation("PurchaseOrderLine_requestLine")
+
+  @@index([employeeRequestLineId])
+  @@index([itemId])
+  @@index([requestId])
+}
+
+model PurchaseOrder {
+  id                       String              @id @default(uuid()) @db.Uuid
+  vendorId                 String              @db.Uuid
+  siteId                   String              @db.Uuid
+  reference                String              @unique
+  status                   PurchaseOrderStatus @default(DRAFT)
+  currency                 String              @db.Char(3)
+  expectedAt               DateTime?           @db.Timestamptz(3)
+  createdAt                DateTime            @default(now()) @db.Timestamptz(3)
+  vendor                   Vendor              @relation("PurchaseOrder_vendor", fields: [vendorId], references: [id], onDelete: Restrict)
+  site                     Site                @relation("PurchaseOrder_site", fields: [siteId], references: [id], onDelete: Restrict)
+  purchaseOrderLineByOrder PurchaseOrderLine[] @relation("PurchaseOrderLine_order")
+  receiptByOrder           Receipt[]           @relation("Receipt_order")
+  approvalByOrder          Approval[]          @relation("Approval_order")
+  attachmentByOrder        Attachment[]        @relation("Attachment_order")
+
+  @@index([siteId, status])
+  @@index([vendorId])
+}
+
+model PurchaseOrderLine {
+  id                     String               @id @default(uuid()) @db.Uuid
+  orderId                String               @db.Uuid
+  requestLineId          String?              @db.Uuid
+  itemId                 String               @db.Uuid
+  ordered                Int
+  cancelled              Int                  @default(0)
+  unitCost               Decimal?             @db.Decimal(18, 4)
+  tax                    Decimal?             @db.Decimal(18, 4)
+  order                  PurchaseOrder        @relation("PurchaseOrderLine_order", fields: [orderId], references: [id], onDelete: Restrict)
+  requestLine            PurchaseRequestLine? @relation("PurchaseOrderLine_requestLine", fields: [requestLineId], references: [id], onDelete: Restrict)
+  item                   Item                 @relation("PurchaseOrderLine_item", fields: [itemId], references: [id], onDelete: Restrict)
+  receiptLineByOrderLine ReceiptLine[]        @relation("ReceiptLine_orderLine")
+
+  @@index([itemId])
+  @@index([orderId])
+  @@index([requestLineId])
+}
+
+model Receipt {
+  id                   String        @id @default(uuid()) @db.Uuid
+  orderId              String        @db.Uuid
+  locationId           String        @db.Uuid
+  postedById           String        @db.Uuid
+  operationKey         String        @unique @db.Uuid
+  reference            String        @unique
+  receivedAt           DateTime      @default(now()) @db.Timestamptz(3)
+  order                PurchaseOrder @relation("Receipt_order", fields: [orderId], references: [id], onDelete: Restrict)
+  location             Location      @relation("Receipt_location", fields: [locationId], references: [id], onDelete: Restrict)
+  postedBy             User          @relation("Receipt_postedBy", fields: [postedById], references: [id], onDelete: Restrict)
+  receiptLineByReceipt ReceiptLine[] @relation("ReceiptLine_receipt")
+  attachmentByReceipt  Attachment[]  @relation("Attachment_receipt")
+
+  @@index([locationId])
+  @@index([orderId])
+  @@index([postedById])
+}
+
+model ReceiptLine {
+  id                         String            @id @default(uuid()) @db.Uuid
+  receiptId                  String            @db.Uuid
+  orderLineId                String            @db.Uuid
+  accepted                   Int
+  quarantined                Int               @default(0)
+  rejected                   Int               @default(0)
+  receipt                    Receipt           @relation("ReceiptLine_receipt", fields: [receiptId], references: [id], onDelete: Restrict)
+  orderLine                  PurchaseOrderLine @relation("ReceiptLine_orderLine", fields: [orderLineId], references: [id], onDelete: Restrict)
+  assetByReceiptLine         Asset[]           @relation("Asset_receiptLine")
+  stockMovementByReceiptLine StockMovement[]   @relation("StockMovement_receiptLine")
+
+  @@index([orderLineId])
+  @@index([receiptId])
+}
+
+model Asset {
+  id                       String              @id @default(uuid()) @db.Uuid
+  itemId                   String              @db.Uuid
+  locationId               String              @db.Uuid
+  receiptLineId            String?             @db.Uuid
+  tag                      String              @unique
+  serialNumber             String?
+  state                    AssetState          @default(RECEIVED)
+  condition                AssetCondition
+  warrantyEndsAt           DateTime?           @db.Timestamptz(3)
+  nextServiceAt            DateTime?           @db.Timestamptz(3)
+  createdAt                DateTime            @default(now()) @db.Timestamptz(3)
+  item                     Item                @relation("Asset_item", fields: [itemId], references: [id], onDelete: Restrict)
+  location                 Location            @relation("Asset_location", fields: [locationId], references: [id], onDelete: Restrict)
+  receiptLine              ReceiptLine?        @relation("Asset_receiptLine", fields: [receiptLineId], references: [id], onDelete: Restrict)
+  assetEventByAsset        AssetEvent[]        @relation("AssetEvent_asset")
+  assignmentByAsset        Assignment[]        @relation("Assignment_asset")
+  countLineByAsset         CountLine[]         @relation("CountLine_asset")
+  maintenanceTicketByAsset MaintenanceTicket[] @relation("MaintenanceTicket_asset")
+  approvalByAsset          Approval[]          @relation("Approval_asset")
+
+  @@index([locationId, state])
+  @@index([itemId])
+  @@index([receiptLineId])
+}
+
+model AssetEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  assetId    String   @db.Uuid
+  actorId    String   @db.Uuid
+  type       String
+  reason     String?
+  detail     Json?
+  occurredAt DateTime @default(now()) @db.Timestamptz(3)
+  asset      Asset    @relation("AssetEvent_asset", fields: [assetId], references: [id], onDelete: Restrict)
+  actor      User     @relation("AssetEvent_actor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([assetId, occurredAt])
+  @@index([actorId])
+}
+
+model StockBalance {
+  id                     String          @id @default(uuid()) @db.Uuid
+  itemId                 String          @db.Uuid
+  locationId             String          @db.Uuid
+  quantity               Int             @default(0)
+  version                Int             @default(0)
+  item                   Item            @relation("StockBalance_item", fields: [itemId], references: [id], onDelete: Restrict)
+  location               Location        @relation("StockBalance_location", fields: [locationId], references: [id], onDelete: Restrict)
+  stockMovementByBalance StockMovement[] @relation("StockMovement_balance")
+  countLineByBalance     CountLine[]     @relation("CountLine_balance")
+
+  @@unique([itemId, locationId])
+  @@index([locationId])
+}
+
+model Transfer {
+  id                      String          @id @default(uuid()) @db.Uuid
+  sourceId                String          @db.Uuid
+  destinationId           String          @db.Uuid
+  actorId                 String          @db.Uuid
+  operationKey            String          @unique @db.Uuid
+  reason                  String
+  createdAt               DateTime        @default(now()) @db.Timestamptz(3)
+  source                  Location        @relation("Transfer_source", fields: [sourceId], references: [id], onDelete: Restrict)
+  destination             Location        @relation("Transfer_destination", fields: [destinationId], references: [id], onDelete: Restrict)
+  actor                   User            @relation("Transfer_actor", fields: [actorId], references: [id], onDelete: Restrict)
+  stockMovementByTransfer StockMovement[] @relation("StockMovement_transfer")
+
+  @@index([actorId])
+  @@index([destinationId])
+  @@index([sourceId])
+}
+
+model StockMovement {
+  id                      String          @id @default(uuid()) @db.Uuid
+  balanceId               String          @db.Uuid
+  actorId                 String          @db.Uuid
+  receiptLineId           String?         @db.Uuid
+  transferId              String?         @db.Uuid
+  reversesId              String?         @db.Uuid
+  operationKey            String          @unique @db.Uuid
+  kind                    MovementKind
+  quantity                Int
+  reason                  String
+  reference               String
+  occurredAt              DateTime        @default(now()) @db.Timestamptz(3)
+  balance                 StockBalance    @relation("StockMovement_balance", fields: [balanceId], references: [id], onDelete: Restrict)
+  actor                   User            @relation("StockMovement_actor", fields: [actorId], references: [id], onDelete: Restrict)
+  receiptLine             ReceiptLine?    @relation("StockMovement_receiptLine", fields: [receiptLineId], references: [id], onDelete: Restrict)
+  transfer                Transfer?       @relation("StockMovement_transfer", fields: [transferId], references: [id], onDelete: Restrict)
+  reverses                StockMovement?  @relation("StockMovement_reverses", fields: [reversesId], references: [id], onDelete: Restrict)
+  stockMovementByReverses StockMovement[] @relation("StockMovement_reverses")
+  fulfillmentByMovement   Fulfillment?    @relation("Fulfillment_movement")
+  adjustmentByMovement    Adjustment?     @relation("Adjustment_movement")
+
+  @@index([balanceId, occurredAt])
+  @@index([actorId])
+  @@index([receiptLineId])
+  @@index([reversesId])
+  @@index([transferId])
+}
+
+model Assignment {
+  id                           String            @id @default(uuid()) @db.Uuid
+  assetId                      String            @db.Uuid
+  employeeId                   String            @db.Uuid
+  issuerId                     String            @db.Uuid
+  conditionAtIssue             AssetCondition
+  issuedAt                     DateTime          @default(now()) @db.Timestamptz(3)
+  acknowledgedAt               DateTime?         @db.Timestamptz(3)
+  dueAt                        DateTime?         @db.Timestamptz(3)
+  closedAt                     DateTime?         @db.Timestamptz(3)
+  asset                        Asset             @relation("Assignment_asset", fields: [assetId], references: [id], onDelete: Restrict)
+  employee                     Employee          @relation("Assignment_employee", fields: [employeeId], references: [id], onDelete: Restrict)
+  issuer                       User              @relation("Assignment_issuer", fields: [issuerId], references: [id], onDelete: Restrict)
+  returnInspectionByAssignment ReturnInspection? @relation("ReturnInspection_assignment")
+  fulfillmentByAssignment      Fulfillment?      @relation("Fulfillment_assignment")
+
+  @@index([employeeId, closedAt])
+  @@index([assetId])
+  @@index([issuerId])
+}
+
+model ReturnInspection {
+  id           String         @id @default(uuid()) @db.Uuid
+  assignmentId String         @unique @db.Uuid
+  inspectorId  String         @db.Uuid
+  locationId   String         @db.Uuid
+  condition    AssetCondition
+  disposition  String
+  remarks      String?
+  inspectedAt  DateTime       @default(now()) @db.Timestamptz(3)
+  assignment   Assignment     @relation("ReturnInspection_assignment", fields: [assignmentId], references: [id], onDelete: Restrict)
+  inspector    User           @relation("ReturnInspection_inspector", fields: [inspectorId], references: [id], onDelete: Restrict)
+  location     Location       @relation("ReturnInspection_location", fields: [locationId], references: [id], onDelete: Restrict)
+
+  @@index([inspectorId])
+  @@index([locationId])
+}
+
+model Fulfillment {
+  id               String         @id @default(uuid()) @db.Uuid
+  requestLineId    String?        @db.Uuid
+  movementId       String?        @unique @db.Uuid
+  assignmentId     String?        @unique @db.Uuid
+  actorId          String         @db.Uuid
+  departmentId     String         @db.Uuid
+  sourceLocationId String         @db.Uuid
+  quantity         Int
+  reason           String?
+  createdAt        DateTime       @default(now()) @db.Timestamptz(3)
+  requestLine      RequestLine?   @relation("Fulfillment_requestLine", fields: [requestLineId], references: [id], onDelete: Restrict)
+  movement         StockMovement? @relation("Fulfillment_movement", fields: [movementId], references: [id], onDelete: Restrict)
+  assignment       Assignment?    @relation("Fulfillment_assignment", fields: [assignmentId], references: [id], onDelete: Restrict)
+  actor            User           @relation("Fulfillment_actor", fields: [actorId], references: [id], onDelete: Restrict)
+  department       Department     @relation("Fulfillment_department", fields: [departmentId], references: [id], onDelete: Restrict)
+  sourceLocation   Location       @relation("Fulfillment_sourceLocation", fields: [sourceLocationId], references: [id], onDelete: Restrict)
+
+  @@index([actorId])
+  @@index([departmentId])
+  @@index([requestLineId])
+  @@index([sourceLocationId])
+}
+
+model StockCount {
+  id               String      @id @default(uuid()) @db.Uuid
+  locationId       String      @db.Uuid
+  createdById      String      @db.Uuid
+  status           CountStatus @default(DRAFT)
+  createdAt        DateTime    @default(now()) @db.Timestamptz(3)
+  location         Location    @relation("StockCount_location", fields: [locationId], references: [id], onDelete: Restrict)
+  createdBy        User        @relation("StockCount_createdBy", fields: [createdById], references: [id], onDelete: Restrict)
+  countLineByCount CountLine[] @relation("CountLine_count")
+
+  @@index([createdById])
+  @@index([locationId])
+}
+
+model CountLine {
+  id                    String          @id @default(uuid()) @db.Uuid
+  countId               String          @db.Uuid
+  balanceId             String?         @db.Uuid
+  assetId               String?         @db.Uuid
+  snapshotVersion       Int?
+  expected              Int
+  counted               Int
+  observedCondition     AssetCondition?
+  count                 StockCount      @relation("CountLine_count", fields: [countId], references: [id], onDelete: Restrict)
+  balance               StockBalance?   @relation("CountLine_balance", fields: [balanceId], references: [id], onDelete: Restrict)
+  asset                 Asset?          @relation("CountLine_asset", fields: [assetId], references: [id], onDelete: Restrict)
+  adjustmentByCountLine Adjustment?     @relation("Adjustment_countLine")
+
+  @@unique([countId, balanceId])
+  @@unique([countId, assetId])
+  @@index([assetId])
+  @@index([balanceId])
+}
+
+model Adjustment {
+  id                   String         @id @default(uuid()) @db.Uuid
+  countLineId          String         @unique @db.Uuid
+  movementId           String?        @unique @db.Uuid
+  reason               String
+  createdAt            DateTime       @default(now()) @db.Timestamptz(3)
+  countLine            CountLine      @relation("Adjustment_countLine", fields: [countLineId], references: [id], onDelete: Restrict)
+  movement             StockMovement? @relation("Adjustment_movement", fields: [movementId], references: [id], onDelete: Restrict)
+  approvalByAdjustment Approval[]     @relation("Approval_adjustment")
+}
+
+model MaintenanceTicket {
+  id                   String         @id @default(uuid()) @db.Uuid
+  assetId              String         @db.Uuid
+  openedById           String         @db.Uuid
+  assigneeId           String?        @db.Uuid
+  vendorId             String?        @db.Uuid
+  status               TicketStatus   @default(OPEN)
+  summary              String
+  priority             String?
+  scheduledAt          DateTime?      @db.Timestamptz(3)
+  openedAt             DateTime       @default(now()) @db.Timestamptz(3)
+  closedAt             DateTime?      @db.Timestamptz(3)
+  asset                Asset          @relation("MaintenanceTicket_asset", fields: [assetId], references: [id], onDelete: Restrict)
+  openedBy             User           @relation("MaintenanceTicket_openedBy", fields: [openedById], references: [id], onDelete: Restrict)
+  assignee             User?          @relation("MaintenanceTicket_assignee", fields: [assigneeId], references: [id], onDelete: Restrict)
+  vendor               Vendor?        @relation("MaintenanceTicket_vendor", fields: [vendorId], references: [id], onDelete: Restrict)
+  serviceEventByTicket ServiceEvent[] @relation("ServiceEvent_ticket")
+
+  @@index([assetId, status])
+  @@index([assigneeId])
+  @@index([openedById])
+  @@index([vendorId])
+}
+
+model ServiceEvent {
+  id         String            @id @default(uuid()) @db.Uuid
+  ticketId   String            @db.Uuid
+  actorId    String            @db.Uuid
+  notes      String
+  cost       Decimal?          @db.Decimal(18, 4)
+  currency   String?           @db.Char(3)
+  occurredAt DateTime          @default(now()) @db.Timestamptz(3)
+  ticket     MaintenanceTicket @relation("ServiceEvent_ticket", fields: [ticketId], references: [id], onDelete: Restrict)
+  actor      User              @relation("ServiceEvent_actor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([actorId])
+  @@index([ticketId])
+}
+
+model Approval {
+  id                String           @id @default(uuid()) @db.Uuid
+  requestId         String?          @db.Uuid
+  purchaseRequestId String?          @db.Uuid
+  orderId           String?          @db.Uuid
+  adjustmentId      String?          @db.Uuid
+  assetId           String?          @db.Uuid
+  requesterId       String           @db.Uuid
+  decidedById       String           @db.Uuid
+  decision          ApprovalDecision
+  reason            String?
+  decidedAt         DateTime         @default(now()) @db.Timestamptz(3)
+  request           EmployeeRequest? @relation("Approval_request", fields: [requestId], references: [id], onDelete: Restrict)
+  purchaseRequest   PurchaseRequest? @relation("Approval_purchaseRequest", fields: [purchaseRequestId], references: [id], onDelete: Restrict)
+  order             PurchaseOrder?   @relation("Approval_order", fields: [orderId], references: [id], onDelete: Restrict)
+  adjustment        Adjustment?      @relation("Approval_adjustment", fields: [adjustmentId], references: [id], onDelete: Restrict)
+  asset             Asset?           @relation("Approval_asset", fields: [assetId], references: [id], onDelete: Restrict)
+  requester         User             @relation("Approval_requester", fields: [requesterId], references: [id], onDelete: Restrict)
+  decidedBy         User             @relation("Approval_decidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+
+  @@index([adjustmentId])
+  @@index([assetId])
+  @@index([decidedById])
+  @@index([orderId])
+  @@index([purchaseRequestId])
+  @@index([requestId])
+  @@index([requesterId])
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  dedupeKey String
+  type      String
+  payload   Json
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  readAt    DateTime? @db.Timestamptz(3)
+  user      User      @relation("Notification_user", fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, readAt])
+}
+
+model AuditEvent {
+  id           String      @id @default(uuid()) @db.Uuid
+  actorId      String?     @db.Uuid
+  siteId       String?     @db.Uuid
+  departmentId String?     @db.Uuid
+  action       String
+  entityType   String
+  entityId     String?
+  summary      Json?
+  occurredAt   DateTime    @default(now()) @db.Timestamptz(3)
+  actor        User?       @relation("AuditEvent_actor", fields: [actorId], references: [id], onDelete: Restrict)
+  site         Site?       @relation("AuditEvent_site", fields: [siteId], references: [id], onDelete: Restrict)
+  department   Department? @relation("AuditEvent_department", fields: [departmentId], references: [id], onDelete: Restrict)
+
+  @@index([siteId, departmentId, occurredAt])
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@index([departmentId])
+}
+
+model Attachment {
+  id         String           @id @default(uuid()) @db.Uuid
+  orderId    String?          @db.Uuid
+  receiptId  String?          @db.Uuid
+  uploaderId String           @db.Uuid
+  storageKey String           @unique
+  fileName   String
+  mimeType   String
+  bytes      Int
+  status     AttachmentStatus @default(PENDING_SCAN)
+  createdAt  DateTime         @default(now()) @db.Timestamptz(3)
+  order      PurchaseOrder?   @relation("Attachment_order", fields: [orderId], references: [id], onDelete: Restrict)
+  receipt    Receipt?         @relation("Attachment_receipt", fields: [receiptId], references: [id], onDelete: Restrict)
+  uploader   User             @relation("Attachment_uploader", fields: [uploaderId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([receiptId])
+  @@index([uploaderId])
+}
