@@ -49,6 +49,12 @@ From the signed-in workspace, open Inventory to browse catalog items, assets, co
 
 See the [Phase 03 API contract](docs/api/phase-03.md), [reconciliation decision](docs/architecture/catalog-inventory.md), and [verification record](docs/qa/phase-03.md). Run `npm --prefix backend run test:catalog` against the separately migrated TEST_DATABASE_URL.
 
+## Procurement and receiving
+
+Open Procurement from the signed-in workspace. In the fictional demo, use zayan.m@example.test to request and receive, mira.s@example.test for independent review, and hamza.n@example.test to create and issue orders. The fictional vendor is Fictional Lahore Office Supply. Enter invoice or delivery-note uploads from an order or receipt. Files remain held until a configured scanner clears them. See the [procurement API](docs/api/phase-04.md), [receiving and document decision](docs/architecture/procurement-receiving.md), and [verification record](docs/qa/phase-04.md).
+
+To run the PostgreSQL procurement checks, use the migrated isolated TEST_DATABASE_URL and run `npm --prefix backend run test:procurement` after building.
+
 ## Checks
 
 See the [Phase 02 verification record](docs/qa/phase-02.md) for results and pending hosted checks.

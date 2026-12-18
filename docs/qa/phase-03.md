@@ -9,7 +9,7 @@ Branch is feat/phase-03-catalog-inventory. Base is 57cd9c84db454120e77bb8a3328d9
 | API and PostgreSQL tests | 5 Phase 03 integration tests and 6 identity regression tests passed. They cover catalog CRUD, normalized uniqueness, archival, scoped location and inventory access, dry runs, atomic imports, independent review, replay, stale reconciliation, linked ledger and asset records, incoming totals, reorder rules, history, and scoped PNG labels. |
 | Browser | 6 distinct Chromium checks passed across the full and focused runs. The final desktop check created and approved an asset through separate sessions and loaded the printable QR. The final mobile check searched for and opened a scoped asset without viewport overflow. Profile-specific tests intentionally skip the other profile. |
 | Unit tests and dependencies | All 3 existing unit tests passed. The backend dependency audit reported zero vulnerabilities. |
-| Hosted Phase 03 CI | The PostgreSQL 17 workflow will run the migration and new test suite after the authorized push. |
+| Hosted Phase 03 CI | The approved branch passed [hosted PostgreSQL 17 CI](https://github.com/TariqKhan122/outfit-assetops/actions/runs/50279833279), including migrations, browser smoke and both integration suites. |
 
 Playwright saved desktop and mobile inventory screenshots under frontend/test-results. The browser checked the generated label and printable state, without an actual printer or hardware scan test.
 

@@ -82,3 +82,7 @@ FR-A01?A05 and FR-D01?D03 are exercised through the [Phase 02 verification recor
 ## Phase 03 evidence
 
 FR-C01?C08, FR-S06 and the opening portion of FR-S01 and FR-S08 are covered in the [Phase 03 verification record](../qa/phase-03.md). Opening adjustments are recorded in inventory history. Routine receipts, issues, transfers and count variances continue in their assigned phases.
+
+## Phase 04 evidence
+
+FR-P01?P08, receiving portions of FR-S01 and FR-S08, and T04/AC-06 evidence are recorded in the [Phase 04 verification record](../qa/phase-04.md).

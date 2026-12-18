@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add scoped purchase requests, independent approval, internal purchase orders, partial receipts, vendor returns, receipt reversals and CSV exports.
+- Add private invoice and delivery-note attachments with signature validation and a scan gate.
+
 - Add catalog and vendor management, location-scoped asset and stock views, printable QR labels, and reorder rules.
 - Add validated CSV imports and independently approved opening inventory reconciliations with atomic posting.
 

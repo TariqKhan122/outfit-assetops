@@ -31,3 +31,16 @@ The login limit is 10 attempts per submitted account and 40 per connection IP pe
 | Approve, reject and post opening reconciliation | Explicit location-scoped MANAGER grant and a different user from the submitter. Global administration alone does not grant approval. |
 
 A department-scoped asset reader may read a record only when current custody belongs to that department. Employee views omit purchasing evidence and staff-only history fields. Direct lookups and QR scans apply the same asset scope. QR labels carry an opaque ID in the authorized application route.
+
+## Phase 04 procurement permissions
+
+| Action | Rule |
+|---|---|
+| Draft or submit a purchase request | Employee in their own department or authorized staff in scope. Only the requester edits and submits their draft. |
+| Review purchase requests and approve or cancel purchase orders | Independent manager with the record's department and site scope. |
+| Draft or issue purchase orders | Procurement grant in the order department and site, with independent approval required for issue. |
+| Receive goods | Inventory grant covering the purchase order and destination location. |
+| Reverse receipts or record vendor returns | Manager in scope and different from the original receiver. |
+| Read and export orders or receipts | Authorized roles in the associated scope. Location-specific inventory access limits the records and quantities shown. |
+| Attach and rescan documents | Scoped procurement on purchase orders, or scoped inventory and procurement on receipts. |
+| Download documents | Scoped parent read permission, clean scan status, and unexpired retention. Secure bytes are never in list or detail JSON. |

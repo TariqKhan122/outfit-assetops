@@ -255,3 +255,20 @@ erDiagram
 ```
 
 The [Phase 03 migration](../../backend/prisma/migrations/20261218000400_catalog_opening/migration.sql) adds these relations, inventory metadata and immutable batch review controls. See the [reconciliation decision](../architecture/catalog-inventory.md).
+
+## Phase 04 procurement relations
+
+The [procurement migration](../../backend/prisma/migrations/20261218000500_procurement_receiving/migration.sql) adds PO authorship, department, revision ancestry, receipt-correction records and private document fields.
+
+```mermaid
+erDiagram
+  Department |o--o{ PurchaseOrder : owner
+  User |o--o{ PurchaseOrder : creator
+  PurchaseOrder |o--o{ PurchaseOrder : revision
+  PurchaseRequest |o--o{ PurchaseRequest : revision
+  Receipt ||--o{ ReceiptCorrection : corrected
+  User ||--o{ ReceiptCorrection : records
+  ReceiptCorrection ||--o{ ReceiptCorrectionLine : entries
+  ReceiptLine ||--o{ ReceiptCorrectionLine : original
+  ReceiptCorrectionLine |o--o| StockMovement : compensates
+```
