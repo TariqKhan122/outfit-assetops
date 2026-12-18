@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add employee requests, partial approval and fulfillment, audited direct issue, and procurement links for uncovered demand.
+- Add asset handover, acknowledgment, custody, inspected returns, consumable return approvals, and offboarding and overdue escalation.
+
 - Add scoped purchase requests, independent approval, internal purchase orders, partial receipts, vendor returns, receipt reversals and CSV exports.
 - Add private invoice and delivery-note attachments with signature validation and a scan gate.
 

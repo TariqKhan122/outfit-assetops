@@ -55,6 +55,12 @@ Open Procurement from the signed-in workspace. In the fictional demo, use zayan.
 
 To run the PostgreSQL procurement checks, use the migrated isolated TEST_DATABASE_URL and run `npm --prefix backend run test:procurement` after building.
 
+## Employee requests and custody
+
+Open Employee requests and custody from the workspace. In the fictional demo, noor.g@example.test requests equipment and acknowledges custody, mira.s@example.test reviews requests and return exceptions, and zayan.m@example.test posts handovers and inspections. Use the Offboarding view for archived employees with outstanding equipment.
+
+See the [custody API](docs/api/phase-05.md), [custody and returns decision](docs/architecture/employee-custody.md), and [verification record](docs/qa/phase-05.md). The PostgreSQL integration suite runs with `npm --prefix backend run test:custody` after building and migrating the isolated TEST_DATABASE_URL.
+
 ## Checks
 
 See the [Phase 02 verification record](docs/qa/phase-02.md) for results and pending hosted checks.

@@ -272,3 +272,20 @@ erDiagram
   ReceiptLine ||--o{ ReceiptCorrectionLine : original
   ReceiptCorrectionLine |o--o| StockMovement : compensates
 ```
+
+## Phase 05 custody relations
+
+The [custody migration](../../backend/prisma/migrations/20261218000600_employee_custody/migration.sql) adds employee request authorship, issue context, fulfillment replay identifiers, and custody cases. Active fixture assignments are backfilled from their employee department and asset location.
+
+```mermaid
+erDiagram
+  User |o--o{ EmployeeRequest : creates
+  Employee |o--o{ Fulfillment : receives
+  Location |o--o{ Assignment : issueSource
+  Department |o--o{ Assignment : issueDepartment
+  Assignment |o--o{ CustodyCase : equipment
+  Fulfillment |o--o{ CustodyCase : consumables
+  User ||--o{ CustodyCase : opens
+  User |o--o{ CustodyCase : resolves
+  StockMovement |o--o| CustodyCase : returnCredit
+```

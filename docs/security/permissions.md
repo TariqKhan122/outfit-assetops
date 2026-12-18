@@ -44,3 +44,17 @@ A department-scoped asset reader may read a record only when current custody bel
 | Read and export orders or receipts | Authorized roles in the associated scope. Location-specific inventory access limits the records and quantities shown. |
 | Attach and rescan documents | Scoped procurement on purchase orders, or scoped inventory and procurement on receipts. |
 | Download documents | Scoped parent read permission, clean scan status, and unexpired retention. Secure bytes are never in list or detail JSON. |
+
+## Phase 05 employee requests and custody permissions
+
+| Action | Rule |
+|---|---|
+| Draft and submit an employee request | An active employee can request for their own department. |
+| View and review employee demand | Employee ownership, scoped staff read access, or global admin reading. Approval and rejection require an independent departmental manager. |
+| Post handover or link uncovered demand to procurement | A single inventory grant must cover the employee department and source location. Direct handovers require a documented reason. |
+| Read assets, consumable issues and cases | Own employee records or permitted staff scope. Historical custody is anchored to the issue location and department. |
+| Acknowledge asset custody | Assigned employee only. An acknowledgment never moves or closes custody. |
+| Open a return or exception | Record owner or inventory officer covering the source location and department. |
+| Inspect a physical asset return | Scoped inventory officer with authority for the original issue context and intake location. |
+| Approve a consumable return or loss/damage disposition | Independent scoped manager. Consumable returns require physical confirmation that goods are unused. |
+| Escalate overdue or offboarding custody | Inventory officer in scope. Creates at most one escalation per assignment and notifies scoped managers. |

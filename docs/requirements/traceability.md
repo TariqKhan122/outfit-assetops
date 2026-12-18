@@ -86,3 +86,7 @@ FR-C01?C08, FR-S06 and the opening portion of FR-S01 and FR-S08 are covered in t
 ## Phase 04 evidence
 
 FR-P01?P08, receiving portions of FR-S01 and FR-S08, and T04/AC-06 evidence are recorded in the [Phase 04 verification record](../qa/phase-04.md).
+
+## Phase 05 evidence
+
+FR-I01?I08, SUP-01, SUP-02, CO-01, the issuance and return portions of FR-S01/FR-S08, and T05, T06 and AC-07 are verified in the [Phase 05 verification record](../qa/phase-05.md).
