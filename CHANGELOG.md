@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add catalog and vendor management, location-scoped asset and stock views, printable QR labels, and reorder rules.
+- Add validated CSV imports and independently approved opening inventory reconciliations with atomic posting.
+
 - Add the PostgreSQL schema, integrity and relationship-index migrations, and fictional Lahore seed.
 - Add server-managed authentication, administrator invitations and recovery, scoped grants, audit events, and directory administration.
 - Add OpenAPI, the ERD, isolated PostgreSQL integration tests, and authenticated browser coverage.

@@ -37,11 +37,17 @@ npm --prefix backend run db:migrate
 npm --prefix backend run build
 ```
 
-For a fictional demo, set ALLOW_FICTIONAL_SEED=1 and a locally chosen DEMO_PASSWORD of at least 12 characters, then run `npm --prefix backend run db:seed`. The database name must end in _dev, _test, or _demo. Sign in as samira.q@example.test, zayan.m@example.test, or noor.g@example.test with the locally chosen password. The seed leaves existing passwords and inventory postings in place on reruns. Keep local passwords out of committed files.
+For a fictional demo, set ALLOW_FICTIONAL_SEED=1 and a locally chosen DEMO_PASSWORD of at least 12 characters, then run `npm --prefix backend run db:seed`. The database name must end in _dev, _test, or _demo. Sign in as samira.q@example.test, zayan.m@example.test, noor.g@example.test, or mira.s@example.test with the locally chosen password. The seed leaves existing passwords and inventory postings in place on reruns. Keep local passwords out of committed files.
 
 For an empty real user directory, securely inject BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD and run `npm --prefix backend run db:bootstrap-admin` once. Remove those variables afterward. Production requires an HTTPS APP_ORIGIN and a PostgreSQL URL. Have the first administrator invite users and assign grants from the workspace after sign-in. Administrators deliver one-time access codes through an approved private channel.
 
 Read the [ERD](docs/database/erd.md), [API contract](docs/api/phase-02.md), and [permission matrix](docs/security/permissions.md). Access the generated contract at `/api/v1/docs-json`.
+
+## Catalog and inventory
+
+From the signed-in workspace, open Inventory to browse catalog items, assets, consumable balances, storage locations and opening reconciliations. In the fictional demo, sign in as zayan.m@example.test to submit an opening batch and as mira.s@example.test to review and post it. New consumable reconciliation requires an unposted SKU/location pair. For an asset, use an active serialized SKU such as DEMO-LAP-14 and a new permanent tag.
+
+See the [Phase 03 API contract](docs/api/phase-03.md), [reconciliation decision](docs/architecture/catalog-inventory.md), and [verification record](docs/qa/phase-03.md). Run `npm --prefix backend run test:catalog` against the separately migrated TEST_DATABASE_URL.
 
 ## Checks
 

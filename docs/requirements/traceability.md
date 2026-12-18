@@ -78,3 +78,7 @@ All rows await implementation evidence. Verify applicable requirements again in 
 ## Phase 02 evidence
 
 FR-A01?A05 and FR-D01?D03 are exercised through the [Phase 02 verification record](../qa/phase-02.md). The Phase 02 [ERD](../database/erd.md), [API contract](../api/phase-02.md) and [permission policy](../security/permissions.md) document the implementation. Later-phase workflow evidence and the final acceptance sweep remain scheduled in the matrix.
+
+## Phase 03 evidence
+
+FR-C01?C08, FR-S06 and the opening portion of FR-S01 and FR-S08 are covered in the [Phase 03 verification record](../qa/phase-03.md). Opening adjustments are recorded in inventory history. Routine receipts, issues, transfers and count variances continue in their assigned phases.

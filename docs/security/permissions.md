@@ -16,3 +16,18 @@ Each role grant holds its own scope. Combining roles cannot borrow another role'
 Account activation and reset use 30-minute one-time tokens. PostgreSQL stores SHA-256 digests of random 256-bit session and activation tokens. Passwords use versioned Argon2id profiles with individual salts and constant-time comparison. Sessions expire after eight hours, are created on login, and are revoked on logout, reset, password change, grant changes and deactivation. Production requires an HTTPS application origin and uses Secure, HttpOnly, SameSite=Lax cookies. Body size is bounded. API failures expose a correlation ID and generic server errors.
 
 The login limit is 10 attempts per submitted account and 40 per connection IP per 15 minutes. The development relay uses the backend peer address. Production ingress and trusted client-address handling require an approved topology before real-user rollout. Do not configure untrusted forwarded addresses. Recovery uses administrator-provided access codes while email and SSO remain undecided. Set the retention schedule for audit, throttle and expired session records before production onboarding.
+
+## Phase 03 catalog and inventory permissions
+
+| Operation | Policy |
+|---|---|
+| Read item and category catalogs | Authenticated catalog roles including employees. |
+| Change categories and items; validate or commit catalog CSV | Global administrator or a site-wide inventory grant. |
+| Read and change vendors | Scoped staff can read. Write requires a global administrator or site-wide procurement grant. |
+| Manage storage locations | Global administrator or the inventory grant covering the site and the location action. A site-wide grant is required to create a location. |
+| Read consumable balances and opening records | Global administrator or inventory, manager, auditor, IT and procurement grants covering the location. Department-only grants do not expose shared location quantities. |
+| Read serialized assets and printable QR labels | Global administrator; scoped inventory, manager, auditor and IT grants; or an employee with active custody. Procurement supplies read access to catalog and stock balances. |
+| Change reorder rules and submit opening reconciliations | Global administrator or inventory grant covering the storage location. |
+| Approve, reject and post opening reconciliation | Explicit location-scoped MANAGER grant and a different user from the submitter. Global administration alone does not grant approval. |
+
+A department-scoped asset reader may read a record only when current custody belongs to that department. Employee views omit purchasing evidence and staff-only history fields. Direct lookups and QR scans apply the same asset scope. QR labels carry an opaque ID in the authorized application route.

@@ -241,3 +241,17 @@ erDiagram
 - The movement, asset-event and audit tables are append-only. Stock correction workflows will use linked compensating movements and transaction-owned balance updates. Assignment history survives employee archival. PostgreSQL rejects new assignments to archived employees.
 - Procurement and fulfillment remain independent. Purchase request lines can reference original employee demand. Receipt lines identify PO lines, and fulfillment links the eventual issue movement or asset assignment. Counts reference either an asset observation or a versioned balance. Approval records require one target and a different requester and approver.
 - Later phases implement aggregate invariants such as over-receipt, over-fulfillment, ledger reconciliation, and state transitions in domain transactions. The Phase 02 schema provides the links and constraints those services use.
+
+## Phase 03 relations
+
+```mermaid
+erDiagram
+  Location ||--o{ OpeningBatch : location
+  User ||--o{ OpeningBatch : submitter
+  User |o--o{ OpeningBatch : reviewer
+  OpeningBatch |o--o{ Asset : registers
+  OpeningBatch |o--o{ StockMovement : posts
+  Location |o--o{ PurchaseOrderLine : destination
+```
+
+The [Phase 03 migration](../../backend/prisma/migrations/20261218000400_catalog_opening/migration.sql) adds these relations, inventory metadata and immutable batch review controls. See the [reconciliation decision](../architecture/catalog-inventory.md).
