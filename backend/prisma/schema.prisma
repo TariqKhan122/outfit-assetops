@@ -83,6 +83,7 @@ enum CountStatus {
   SUBMITTED
   APPROVED
   REJECTED
+  RECOUNT_REQUIRED
 }
 
 enum TicketStatus {
@@ -234,6 +235,7 @@ model User {
   employeeRequestsCreated     EmployeeRequest[]   @relation("EmployeeRequest_creator")
   custodyCasesOpened          CustodyCase[]       @relation("CustodyCase_opener")
   custodyCasesResolved        CustodyCase[]       @relation("CustodyCase_resolver")
+  stockCountsReviewed         StockCount[]        @relation("StockCount_reviewer")
 
   @@index([employeeId])
 }
@@ -315,6 +317,7 @@ model Item {
   stockBalanceByItem        StockBalance[]        @relation("StockBalance_item")
   manufacturer              String?
   modelName                 String?
+  stockTransfers            Transfer[]
 
   @@index([categoryId])
 }
@@ -538,6 +541,8 @@ model Asset {
   purchaseReference        String?
   openingBatchId           String?             @db.Uuid
   openingBatch             OpeningBatch?       @relation(fields: [openingBatchId], references: [id], onDelete: Restrict)
+  stockVersion             Int                 @default(0)
+  transfers                Transfer[]
 
   @@index([locationId, state])
   @@index([itemId])
@@ -587,10 +592,24 @@ model Transfer {
   destination             Location        @relation("Transfer_destination", fields: [destinationId], references: [id], onDelete: Restrict)
   actor                   User            @relation("Transfer_actor", fields: [actorId], references: [id], onDelete: Restrict)
   stockMovementByTransfer StockMovement[] @relation("StockMovement_transfer")
+  itemId                  String?         @db.Uuid
+  assetId                 String?         @db.Uuid
+  units                   Int?
+  assetVersion            Int?
+  payloadHash             String?         @db.Char(64)
+  reversesTransferId      String?         @db.Uuid
+  item                    Item?           @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  asset                   Asset?          @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  reversesTransfer        Transfer?       @relation("Transfer_reversal", fields: [reversesTransferId], references: [id], onDelete: Restrict)
+  reversals               Transfer[]      @relation("Transfer_reversal")
 
   @@index([actorId])
   @@index([destinationId])
   @@index([sourceId])
+  @@index([itemId])
+  @@index([assetId])
+  @@index([reversesTransferId])
+  @@index([createdAt, id])
 }
 
 model StockMovement {
@@ -619,6 +638,7 @@ model StockMovement {
   receiptCorrectionLineId String?                @unique @db.Uuid
   receiptCorrectionLine   ReceiptCorrectionLine? @relation(fields: [receiptCorrectionLineId], references: [id], onDelete: Restrict)
   returnedThrough         CustodyCase?
+  payloadHash             String?                @db.Char(64)
 
   @@index([balanceId, occurredAt])
   @@index([actorId])
@@ -626,6 +646,7 @@ model StockMovement {
   @@index([reversesId])
   @@index([transferId])
   @@index([openingBatchId])
+  @@index([occurredAt, id])
 }
 
 model Assignment {
@@ -715,9 +736,20 @@ model StockCount {
   location         Location    @relation("StockCount_location", fields: [locationId], references: [id], onDelete: Restrict)
   createdBy        User        @relation("StockCount_createdBy", fields: [createdById], references: [id], onDelete: Restrict)
   countLineByCount CountLine[] @relation("CountLine_count")
+  reference        String?     @unique
+  submittedAt      DateTime?   @db.Timestamptz(3)
+  reviewedById     String?     @db.Uuid
+  reviewedAt       DateTime?   @db.Timestamptz(3)
+  reviewNote       String?
+  replacesId       String?     @unique @db.Uuid
+  reviewedBy       User?       @relation("StockCount_reviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+  replaces         StockCount? @relation("StockCount_recount", fields: [replacesId], references: [id], onDelete: Restrict)
+  recount          StockCount? @relation("StockCount_recount")
 
   @@index([createdById])
   @@index([locationId])
+  @@index([reviewedById])
+  @@index([status, createdAt])
 }
 
 model CountLine {
@@ -733,6 +765,11 @@ model CountLine {
   balance               StockBalance?   @relation("CountLine_balance", fields: [balanceId], references: [id], onDelete: Restrict)
   asset                 Asset?          @relation("CountLine_asset", fields: [assetId], references: [id], onDelete: Restrict)
   adjustmentByCountLine Adjustment?     @relation("Adjustment_countLine")
+  observedAt            DateTime?       @db.Timestamptz(3)
+  varianceReason        String?
+  assetSnapshotVersion  Int?
+  expectedCondition     AssetCondition?
+  expectedAssetState    AssetState?
 
   @@unique([countId, balanceId])
   @@unique([countId, assetId])
