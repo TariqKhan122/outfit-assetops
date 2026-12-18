@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { UserAdmin } from "../../features/identity/user-admin";
 import { AccountShell } from "../../features/identity/account-shell";
 import { SessionForm, SignOut } from "../../features/identity/session-form";
@@ -16,6 +17,9 @@ export default async function Workspace() {
     <AccountShell title="Workspace">
       <div className="account-summary">
         <span>{user.email}</span>
+        {roles.length > 0 && (
+          <Link href="/workspace/inventory">Open inventory</Link>
+        )}
         <SignOut />
       </div>
       {roles.length ? (

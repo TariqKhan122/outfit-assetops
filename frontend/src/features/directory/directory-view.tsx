@@ -11,11 +11,21 @@ type Result =
   | { status: "error"; message: string }
   | { status: "ready"; list: Listing };
 
-export function DirectoryView({ canManage = false }: { canManage?: boolean }) {
+export function DirectoryView({
+  canManage = false,
+  canCreate = canManage,
+  onlyLocations = false,
+}: {
+  canManage?: boolean;
+  canCreate?: boolean;
+  onlyLocations?: boolean;
+}) {
   const [editor, setEditor] = useState<Row | "new" | null>(null);
   const [importing, setImporting] = useState(false);
   const [notice, setNotice] = useState("");
-  const [kind, setKind] = useState<Kind>("employees");
+  const [kind, setKind] = useState<Kind>(
+    onlyLocations ? "locations" : "employees",
+  );
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("active");
   const [page, setPage] = useState(1);
@@ -71,12 +81,17 @@ export function DirectoryView({ canManage = false }: { canManage?: boolean }) {
       <form onSubmit={search} className="directory-filters">
         <label>
           Directory
-          <select name="directory" defaultValue="employees">
-            {kinds.map((item) => (
-              <option key={item} value={item}>
-                {item[0].toUpperCase() + item.slice(1)}
-              </option>
-            ))}
+          <select
+            name="directory"
+            defaultValue={onlyLocations ? "locations" : "employees"}
+          >
+            {kinds
+              .filter((item) => !onlyLocations || item === "locations")
+              .map((item) => (
+                <option key={item} value={item}>
+                  {item[0].toUpperCase() + item.slice(1)}
+                </option>
+              ))}
           </select>
         </label>
         <label>
@@ -98,7 +113,7 @@ export function DirectoryView({ canManage = false }: { canManage?: boolean }) {
         </label>
         <button type="submit">Apply filters</button>
       </form>
-      {canManage && (
+      {canCreate && (
         <div className="action-row">
           <button
             type="button"

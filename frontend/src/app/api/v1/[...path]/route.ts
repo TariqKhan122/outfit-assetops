@@ -4,7 +4,7 @@ type Context = { params: Promise<{ path: string[] }> };
 
 async function forward(request: Request, { params }: Context) {
   const { path } = await params;
-  if (path.some((part) => !/^[a-zA-Z0-9_-]+(?:\.json)?$/.test(part)))
+  if (path.some((part) => !/^[a-zA-Z0-9_-]+(?:\.(?:json|png))?$/.test(part)))
     return new Response(null, { status: 404 });
   const origin = readApiOrigin(process.env.ASSETOPS_API_ORIGIN);
   const url = new URL(`/api/v1/${path.join("/")}`, origin);
