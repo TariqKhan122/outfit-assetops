@@ -75,7 +75,7 @@ export function label(value: string) {
     .replace(/^./, (letter) => letter.toUpperCase());
 }
 
-export function useData<T>(path: string, revision = 0) {
+export function useData<T>(path: string | null, revision = 0) {
   const [result, setResult] = useState<{
     key: string;
     data?: T;
@@ -83,6 +83,7 @@ export function useData<T>(path: string, revision = 0) {
   }>();
   const key = `${path}|${revision}`;
   useEffect(() => {
+    if (path === null) return;
     const controller = new AbortController();
     requestJson<T>(path, { signal: controller.signal })
       .then((data) => {

@@ -509,3 +509,55 @@ body {
     margin: 0;
   }
 }
+
+.procurement-stack,
+.procurement-form {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+}
+
+.procurement-shell .inventory-section > :is(p, ul) {
+  overflow-wrap: anywhere;
+}
+
+.procurement-line {
+  display: grid;
+  min-width: 0;
+  gap: 0.75rem;
+  padding: 0.85rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.65rem;
+  background: var(--color-surface);
+}
+
+.procurement-line legend {
+  font-weight: 670;
+  padding-inline: 0.3rem;
+}
+.procurement-item-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
+  min-width: 0;
+}
+.procurement-link {
+  color: var(--color-brand);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  font-weight: 600;
+}
+.procurement-decisions,
+.procurement-receipts {
+  display: grid;
+  gap: 0.65rem;
+}
+.procurement-decisions li,
+.procurement-receipts li {
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--color-line);
+  overflow-wrap: anywhere;
+}
+.procurement-form :is(input, textarea, select) {
+  width: 100%;
+}

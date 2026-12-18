@@ -29,7 +29,12 @@ async function forward(request: Request, { params }: Context) {
     };
     const upstream = await fetch(url, options);
     const responseHeaders = new Headers({ "Cache-Control": "no-store" });
-    for (const name of ["content-type", "x-request-id"]) {
+    for (const name of [
+      "content-type",
+      "content-disposition",
+      "x-content-type-options",
+      "x-request-id",
+    ]) {
       const value = upstream.headers.get(name);
       if (value) responseHeaders.set(name, value);
     }
