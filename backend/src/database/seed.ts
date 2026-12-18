@@ -195,6 +195,8 @@ async function seed() {
                 employeeId: employee.id,
                 issuerId: officer.id,
                 conditionAtIssue: "GOOD",
+                issueLocationId: location.id,
+                issueDepartmentId: team.id,
               },
             },
             assetEventByAsset: {

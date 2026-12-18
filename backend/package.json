@@ -40,7 +40,8 @@
     "test:integration": "node --test dist/test/identity.integration.js",
     "db:bootstrap-admin": "node --env-file-if-exists=.env dist/database/bootstrap-admin.js",
     "test:catalog": "node --test dist/test/catalog.integration.js",
-    "test:procurement": "node --test dist/test/procurement.integration.js"
+    "test:procurement": "node --test dist/test/procurement.integration.js",
+    "test:custody": "node --test dist/test/custody.integration.js"
   },
   "overrides": {
     "@prisma/config": {

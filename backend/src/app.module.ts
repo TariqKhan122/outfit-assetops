@@ -1,3 +1,7 @@
+import { FulfillmentService } from "./modules/custody/fulfillment.service";
+import { EmployeeRequestService } from "./modules/custody/employee-request.service";
+import { CustodyService } from "./modules/custody/custody.service";
+import { CustodyController } from "./modules/custody/custody.controller";
 import { AttachmentsService } from "./modules/procurement/attachments.service";
 import { ReceivingService } from "./modules/procurement/receiving.service";
 import { PurchaseOrderService } from "./modules/procurement/order.service";
@@ -25,6 +29,7 @@ import { HealthController } from "./modules/health/health.controller";
     UsersController,
     InventoryController,
     ProcurementController,
+    CustodyController,
     DirectoryController,
   ],
   providers: [
@@ -38,6 +43,9 @@ import { HealthController } from "./modules/health/health.controller";
     PurchaseOrderService,
     ReceivingService,
     AttachmentsService,
+    CustodyService,
+    EmployeeRequestService,
+    FulfillmentService,
     { provide: APP_GUARD, useClass: AccessGuard },
   ],
 })
