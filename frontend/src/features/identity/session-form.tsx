@@ -1,0 +1,159 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { type FormEvent, useState } from "react";
+
+type Mode = "login" | "redeem-access" | "change-password";
+
+const labels = {
+  login: "Sign in",
+  "redeem-access": "Set password",
+  "change-password": "Change password",
+};
+const failures: Record<number, string> = {
+  400: "Check the fields and try again.",
+  401: "The credentials or access code did not match.",
+  403: "This request could not be verified.",
+  409: "Your account changed. Sign in again.",
+  429: "Too many attempts. Try again later.",
+};
+
+export function SessionForm({ mode }: { mode: Mode }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    setBusy(true);
+    setFeedback("");
+    try {
+      const data = Object.fromEntries(new FormData(form));
+      const response = await fetch(`/api/v1/auth/${mode}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!response.ok) {
+        setFeedback(
+          failures[response.status] ??
+            "The identity service is unavailable. Try again shortly.",
+        );
+        return;
+      }
+      form.reset();
+      if (mode === "login") {
+        router.replace("/workspace");
+        router.refresh();
+      } else {
+        router.replace("/sign-in?updated=1");
+        router.refresh();
+      }
+    } catch {
+      setFeedback("The identity service could not be reached.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="form-stack">
+      {mode === "login" && (
+        <label>
+          Business email{" "}
+          <input
+            type="email"
+            name="email"
+            autoComplete="username"
+            maxLength={254}
+            required
+          />
+        </label>
+      )}
+      {mode === "redeem-access" && (
+        <label>
+          Access code{" "}
+          <input
+            type="password"
+            name="token"
+            autoComplete="off"
+            minLength={43}
+            maxLength={43}
+            required
+          />
+        </label>
+      )}
+      {mode === "change-password" && (
+        <label>
+          Current password{" "}
+          <input
+            type="password"
+            name="currentPassword"
+            autoComplete="current-password"
+            maxLength={128}
+            required
+          />
+        </label>
+      )}
+      <label>
+        {mode === "login" ? "Password" : "New password"}
+        <input
+          type="password"
+          name={mode === "change-password" ? "newPassword" : "password"}
+          autoComplete={mode === "login" ? "current-password" : "new-password"}
+          minLength={mode === "login" ? undefined : 12}
+          maxLength={128}
+          required
+          aria-describedby={mode === "login" ? undefined : "password-length"}
+        />
+      </label>
+      {mode !== "login" && (
+        <p id="password-length">Use at least 12 characters.</p>
+      )}
+      {feedback && (
+        <p role="alert" className="error-text">
+          {feedback}
+        </p>
+      )}
+      <button type="submit" disabled={busy}>
+        {busy ? "Please wait…" : labels[mode]}
+      </button>
+      {mode === "login" && <Link href="/activate">Use an access code</Link>}
+    </form>
+  );
+}
+
+export function SignOut() {
+  const router = useRouter();
+  const [feedback, setFeedback] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function signOut() {
+    setBusy(true);
+    setFeedback("");
+    try {
+      const response = await fetch("/api/v1/auth/logout", { method: "POST" });
+      if (response.ok || response.status === 401) {
+        router.replace("/sign-in");
+        router.refresh();
+      } else setFeedback("Sign-out failed. Try again.");
+    } catch {
+      setFeedback("The identity service could not be reached.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div>
+      <button type="button" disabled={busy} onClick={signOut}>
+        {busy ? "Signing out…" : "Sign out"}
+      </button>
+      {feedback && (
+        <p role="alert" className="error-text">
+          {feedback}
+        </p>
+      )}
+    </div>
+  );
+}

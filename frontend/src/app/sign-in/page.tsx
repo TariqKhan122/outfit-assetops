@@ -1,0 +1,17 @@
+import { AccountShell } from "../../features/identity/account-shell";
+import { SessionForm } from "../../features/identity/session-form";
+
+export default async function SignIn({
+  searchParams,
+}: {
+  searchParams: Promise<{ updated?: string }>;
+}) {
+  return (
+    <AccountShell title="Sign in">
+      {(await searchParams).updated === "1" && (
+        <p role="status">Password saved. Sign in with your new password.</p>
+      )}
+      <SessionForm mode="login" />
+    </AccountShell>
+  );
+}

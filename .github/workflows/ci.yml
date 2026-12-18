@@ -1,4 +1,4 @@
-name: Foundation checks
+name: Application checks
 
 on:
   pull_request:
@@ -19,6 +19,22 @@ jobs:
     timeout-minutes: 15
     env:
       NEXT_TELEMETRY_DISABLED: "1"
+      CHECKPOINT_DISABLE: "1"
+      TEST_DATABASE_URL: postgresql://outfit_test:outfit_test@127.0.0.1:5432/outfit_test
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: outfit_test
+          POSTGRES_PASSWORD: outfit_test
+          POSTGRES_DB: outfit_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U outfit_test -d outfit_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -31,4 +47,14 @@ jobs:
       - run: npm install --global npm@11.20.0
       - run: npm run setup
       - run: npx --prefix frontend playwright install --with-deps chromium
-      - run: npm run check
+      - name: Apply PostgreSQL migrations
+        run: npm --prefix backend run db:migrate
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+      - name: Verify applications with fictional browser fixtures
+        run: |
+          export TEST_DEMO_PASSWORD="$(openssl rand -hex 24)"
+          npm run check
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+      - run: npm --prefix backend run test:integration

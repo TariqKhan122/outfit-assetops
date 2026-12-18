@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import { readApiOrigin } from "../lib/environment";
 
@@ -40,6 +41,9 @@ export default async function Home() {
           <span />
         </span>
         <span>Consultancy Outfit</span>
+        <Link className="identity-action" href="/sign-in">
+          Sign in
+        </Link>
       </header>
       <section className="panel" aria-labelledby="title">
         <div className="intro">
