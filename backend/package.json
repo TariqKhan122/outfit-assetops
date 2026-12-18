@@ -11,12 +11,14 @@
     "@prisma/client": "7.10.1",
     "csv-parse": "7.0.3",
     "helmet": "9.0.0",
+    "qrcode": "1.5.4",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
     "@types/node": "24.19.5",
+    "@types/qrcode": "1.5.6",
     "eslint": "9.39.5",
     "prisma": "7.10.1",
     "typescript": "5.9.3",
@@ -36,7 +38,8 @@
     "prebuild": "npm run db:generate",
     "pretypecheck": "npm run db:generate",
     "test:integration": "node --test dist/test/identity.integration.js",
-    "db:bootstrap-admin": "node --env-file-if-exists=.env dist/database/bootstrap-admin.js"
+    "db:bootstrap-admin": "node --env-file-if-exists=.env dist/database/bootstrap-admin.js",
+    "test:catalog": "node --test dist/test/catalog.integration.js"
   },
   "overrides": {
     "@prisma/config": {

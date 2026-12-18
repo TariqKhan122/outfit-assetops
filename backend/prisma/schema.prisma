@@ -120,26 +120,28 @@ model Site {
 }
 
 model Location {
-  id                          String             @id @default(uuid()) @db.Uuid
-  siteId                      String             @db.Uuid
-  parentId                    String?            @db.Uuid
+  id                          String              @id @default(uuid()) @db.Uuid
+  siteId                      String              @db.Uuid
+  parentId                    String?             @db.Uuid
   code                        String
   name                        String
-  archivedAt                  DateTime?          @db.Timestamptz(3)
-  site                        Site               @relation("Location_site", fields: [siteId], references: [id], onDelete: Restrict)
-  parent                      Location?          @relation("Location_parent", fields: [parentId, siteId], references: [id, siteId], onDelete: Restrict)
-  locationByParent            Location[]         @relation("Location_parent")
-  employeeByLocation          Employee[]         @relation("Employee_location")
-  roleGrantByLocation         RoleGrant[]        @relation("RoleGrant_location")
-  reorderRuleByLocation       ReorderRule[]      @relation("ReorderRule_location")
-  receiptByLocation           Receipt[]          @relation("Receipt_location")
-  assetByLocation             Asset[]            @relation("Asset_location")
-  stockBalanceByLocation      StockBalance[]     @relation("StockBalance_location")
-  transferBySource            Transfer[]         @relation("Transfer_source")
-  transferByDestination       Transfer[]         @relation("Transfer_destination")
-  returnInspectionByLocation  ReturnInspection[] @relation("ReturnInspection_location")
-  fulfillmentBySourceLocation Fulfillment[]      @relation("Fulfillment_sourceLocation")
-  stockCountByLocation        StockCount[]       @relation("StockCount_location")
+  archivedAt                  DateTime?           @db.Timestamptz(3)
+  site                        Site                @relation("Location_site", fields: [siteId], references: [id], onDelete: Restrict)
+  parent                      Location?           @relation("Location_parent", fields: [parentId, siteId], references: [id, siteId], onDelete: Restrict)
+  locationByParent            Location[]          @relation("Location_parent")
+  employeeByLocation          Employee[]          @relation("Employee_location")
+  roleGrantByLocation         RoleGrant[]         @relation("RoleGrant_location")
+  reorderRuleByLocation       ReorderRule[]       @relation("ReorderRule_location")
+  receiptByLocation           Receipt[]           @relation("Receipt_location")
+  assetByLocation             Asset[]             @relation("Asset_location")
+  stockBalanceByLocation      StockBalance[]      @relation("StockBalance_location")
+  transferBySource            Transfer[]          @relation("Transfer_source")
+  transferByDestination       Transfer[]          @relation("Transfer_destination")
+  returnInspectionByLocation  ReturnInspection[]  @relation("ReturnInspection_location")
+  fulfillmentBySourceLocation Fulfillment[]       @relation("Fulfillment_sourceLocation")
+  stockCountByLocation        StockCount[]        @relation("StockCount_location")
+  openingBatches              OpeningBatch[]
+  incomingOrderLines          PurchaseOrderLine[]
 
   @@unique([siteId, code])
   @@unique([id, siteId])
@@ -220,6 +222,8 @@ model User {
   notificationByUser          Notification[]      @relation("Notification_user")
   auditEventByActor           AuditEvent[]        @relation("AuditEvent_actor")
   attachmentByUploader        Attachment[]        @relation("Attachment_uploader")
+  openingSubmissions          OpeningBatch[]      @relation("OpeningSubmitter")
+  openingReviews              OpeningBatch[]      @relation("OpeningReviewer")
 
   @@index([employeeId])
 }
@@ -299,6 +303,8 @@ model Item {
   purchaseOrderLineByItem   PurchaseOrderLine[]   @relation("PurchaseOrderLine_item")
   assetByItem               Asset[]               @relation("Asset_item")
   stockBalanceByItem        StockBalance[]        @relation("StockBalance_item")
+  manufacturer              String?
+  modelName                 String?
 
   @@index([categoryId])
 }
@@ -311,6 +317,9 @@ model Vendor {
   archivedAt                DateTime?           @db.Timestamptz(3)
   purchaseOrderByVendor     PurchaseOrder[]     @relation("PurchaseOrder_vendor")
   maintenanceTicketByVendor MaintenanceTicket[] @relation("MaintenanceTicket_vendor")
+  contactName               String?
+  notes                     String?
+  normalizedName            String?             @unique
 }
 
 model ReorderRule {
@@ -422,10 +431,13 @@ model PurchaseOrderLine {
   requestLine            PurchaseRequestLine? @relation("PurchaseOrderLine_requestLine", fields: [requestLineId], references: [id], onDelete: Restrict)
   item                   Item                 @relation("PurchaseOrderLine_item", fields: [itemId], references: [id], onDelete: Restrict)
   receiptLineByOrderLine ReceiptLine[]        @relation("ReceiptLine_orderLine")
+  destinationId          String?              @db.Uuid
+  destination            Location?            @relation(fields: [destinationId], references: [id], onDelete: Restrict)
 
   @@index([itemId])
   @@index([orderId])
   @@index([requestLineId])
+  @@index([destinationId])
 }
 
 model Receipt {
@@ -483,10 +495,14 @@ model Asset {
   countLineByAsset         CountLine[]         @relation("CountLine_asset")
   maintenanceTicketByAsset MaintenanceTicket[] @relation("MaintenanceTicket_asset")
   approvalByAsset          Approval[]          @relation("Approval_asset")
+  purchaseReference        String?
+  openingBatchId           String?             @db.Uuid
+  openingBatch             OpeningBatch?       @relation(fields: [openingBatchId], references: [id], onDelete: Restrict)
 
   @@index([locationId, state])
   @@index([itemId])
   @@index([receiptLineId])
+  @@index([openingBatchId])
 }
 
 model AssetEvent {
@@ -558,12 +574,15 @@ model StockMovement {
   stockMovementByReverses StockMovement[] @relation("StockMovement_reverses")
   fulfillmentByMovement   Fulfillment?    @relation("Fulfillment_movement")
   adjustmentByMovement    Adjustment?     @relation("Adjustment_movement")
+  openingBatchId          String?         @db.Uuid
+  openingBatch            OpeningBatch?   @relation(fields: [openingBatchId], references: [id], onDelete: Restrict)
 
   @@index([balanceId, occurredAt])
   @@index([actorId])
   @@index([receiptLineId])
   @@index([reversesId])
   @@index([transferId])
+  @@index([openingBatchId])
 }
 
 model Assignment {
@@ -793,4 +812,36 @@ model Attachment {
   @@index([orderId])
   @@index([receiptId])
   @@index([uploaderId])
+}
+
+enum OpeningStatus {
+  SUBMITTED
+  POSTED
+  REJECTED
+}
+
+model OpeningBatch {
+  id            String          @id @default(uuid()) @db.Uuid
+  operationKey  String          @unique @db.Uuid
+  locationId    String          @db.Uuid
+  submittedById String          @db.Uuid
+  reviewedById  String?         @db.Uuid
+  source        String
+  reference     String
+  payloadHash   String          @db.Char(64)
+  rows          Json
+  status        OpeningStatus   @default(SUBMITTED)
+  submittedAt   DateTime        @default(now()) @db.Timestamptz(3)
+  reviewedAt    DateTime?       @db.Timestamptz(3)
+  reviewNote    String?
+  location      Location        @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  submittedBy   User            @relation("OpeningSubmitter", fields: [submittedById], references: [id], onDelete: Restrict)
+  reviewedBy    User?           @relation("OpeningReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+  assets        Asset[]
+  movements     StockMovement[]
+
+  @@unique([locationId, reference])
+  @@index([status, submittedAt])
+  @@index([submittedById])
+  @@index([reviewedById])
 }

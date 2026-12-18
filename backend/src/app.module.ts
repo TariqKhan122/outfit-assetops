@@ -1,3 +1,7 @@
+import { InventoryController } from "./modules/inventory/inventory.controller";
+import { CatalogService } from "./modules/inventory/catalog.service";
+import { InventoryService } from "./modules/inventory/inventory.service";
+import { OpeningService } from "./modules/inventory/opening.service";
 import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { Database } from "./database/database";
@@ -14,12 +18,16 @@ import { HealthController } from "./modules/health/health.controller";
     HealthController,
     AuthController,
     UsersController,
+    InventoryController,
     DirectoryController,
   ],
   providers: [
     Database,
     AuthService,
     DirectoryService,
+    CatalogService,
+    InventoryService,
+    OpeningService,
     { provide: APP_GUARD, useClass: AccessGuard },
   ],
 })

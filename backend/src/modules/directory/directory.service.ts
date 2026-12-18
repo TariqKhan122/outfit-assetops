@@ -1,3 +1,4 @@
+import { inventoryWrite } from "../inventory/catalog-policy";
 import {
   BadRequestException,
   ConflictException,
@@ -166,14 +167,29 @@ export class DirectoryService {
   }
 
   async save(kind: Directory, actor: Principal, input: unknown, id?: string) {
-    requireAdmin(actor);
+    if (kind !== "locations") requireAdmin(actor);
     const fields = record(input);
     return this.db.client.$transaction(
       async (tx) => {
         const current = id ? await this.current(tx, kind, id) : undefined;
         if (current?.archivedAt)
           throw new ConflictException("Archived records cannot be edited.");
-        const body = { ...current, ...fields };
+        const body: Input = { ...current, ...fields };
+        if (kind === "locations") {
+          const siteId =
+            current && "siteId" in current
+              ? current.siteId
+              : uuid(body.siteId, "siteId");
+          inventoryWrite(actor, { id: id ?? "", siteId });
+          const parentId = optionalId(body.parentId, "parentId");
+          if (
+            parentId &&
+            body.parentId !==
+              (current && "parentId" in current ? current.parentId : null)
+          ) {
+            inventoryWrite(actor, { id: parentId, siteId });
+          }
+        }
         const result = await this.write(tx, kind, body, id, current);
         await tx.auditEvent.create({
           data: {
@@ -273,10 +289,12 @@ export class DirectoryService {
   }
 
   async archive(kind: Directory, actor: Principal, id: string) {
-    requireAdmin(actor);
+    if (kind !== "locations") requireAdmin(actor);
     await this.db.client.$transaction(
       async (tx) => {
         const current = await this.current(tx, kind, id);
+        if (kind === "locations" && "siteId" in current)
+          inventoryWrite(actor, { id, siteId: current.siteId });
         if (current.archivedAt) return;
         const data = { archivedAt: new Date() };
         const active = { archivedAt: null };
@@ -311,7 +329,10 @@ export class DirectoryService {
               (await tx.stockBalance.count({
                 where: { locationId: id, quantity: { gt: 0 } },
               })) ||
-              (await tx.roleGrant.count({ where: { locationId: id } }))
+              (await tx.roleGrant.count({ where: { locationId: id } })) ||
+              (await tx.openingBatch.count({
+                where: { locationId: id, status: "SUBMITTED" },
+              }))
             )
               throw new ConflictException("Location has active dependencies.");
             await tx.location.update({ where, data });

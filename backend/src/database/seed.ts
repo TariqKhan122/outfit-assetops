@@ -21,6 +21,12 @@ const fixtureAccounts = [
     email: "noor.g@example.test",
     role: "EMPLOYEE",
   },
+  {
+    employeeNumber: "FIC-1004",
+    displayName: "Mira Siddiqui",
+    email: "mira.s@example.test",
+    role: "MANAGER",
+  },
 ] as const;
 
 async function seed() {
@@ -105,7 +111,7 @@ async function seed() {
               roleGrantByUser: {
                 create: {
                   role: { connect: { code: fixture.role } },
-                  ...(fixture.role === "INVENTORY"
+                  ...(["INVENTORY", "MANAGER"].includes(fixture.role)
                     ? { site: { connect: { id: site.id } } }
                     : {}),
                 },
