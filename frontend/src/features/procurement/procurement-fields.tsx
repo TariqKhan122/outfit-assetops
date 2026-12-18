@@ -3,14 +3,26 @@
 import { useState } from "react";
 import { type Item, useItems } from "./procurement-model";
 
-export function ItemField({ name, item }: { name: string; item?: Item }) {
+export function ItemField({
+  name,
+  item,
+  required = true,
+  tracking,
+}: {
+  name: string;
+  item?: Item;
+  required?: boolean;
+  tracking?: Item["tracking"];
+}) {
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState(item?.id ?? "");
   const [selectedLabel, setSelectedLabel] = useState(
     item ? `${item.sku} · ${item.name}` : "",
   );
   const options = useItems(q);
-  const items = options?.data?.items ?? [];
+  const items = (options?.data?.items ?? []).filter(
+    (entry) => !tracking || entry.tracking === tracking,
+  );
   const retain = selected && !items.some(({ id }) => id === selected);
   return (
     <div className="procurement-item-picker">
@@ -29,7 +41,7 @@ export function ItemField({ name, item }: { name: string; item?: Item }) {
         <select
           value={selected}
           name={name}
-          required
+          required={required}
           onChange={(event) => {
             setSelected(event.target.value);
             setSelectedLabel(
@@ -37,7 +49,9 @@ export function ItemField({ name, item }: { name: string; item?: Item }) {
             );
           }}
         >
-          <option value="">Choose an active item</option>
+          <option value="">
+            {required ? "Choose an active item" : "All items"}
+          </option>
           {retain && <option value={selected}>{selectedLabel}</option>}
           {items.map((entry) => (
             <option value={entry.id} key={entry.id}>

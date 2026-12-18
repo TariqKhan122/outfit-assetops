@@ -26,6 +26,15 @@ export default async function Workspace() {
         {roles.length > 0 && (
           <Link href="/workspace/custody">Employee requests and custody</Link>
         )}
+        {(canManage ||
+          user.grants.some(
+            ({ role, siteId, departmentId }) =>
+              siteId &&
+              !departmentId &&
+              ["INVENTORY", "MANAGER", "AUDITOR", "PROCUREMENT", "IT"].includes(
+                role,
+              ),
+          )) && <Link href="/workspace/stock-control">Stock control</Link>}
         <SignOut />
       </div>
       {roles.length ? (
