@@ -289,3 +289,25 @@ erDiagram
   User |o--o{ CustodyCase : resolves
   StockMovement |o--o| CustodyCase : returnCredit
 ```
+
+## Phase 06 stock control relations
+
+The [stock control migration](../../backend/prisma/migrations/20261218000700_stock_control/migration.sql) adds versioned asset tracking, transfer linkage, count observation evidence, and independent review.
+
+```mermaid
+erDiagram
+  Location ||--o{ Transfer : source
+  Location ||--o{ Transfer : destination
+  Item |o--o{ Transfer : item
+  Asset |o--o{ Transfer : serialized
+  Transfer |o--o{ Transfer : reverses
+  Transfer |o--o{ StockMovement : posts
+  StockMovement |o--o{ StockMovement : reverses
+  User |o--o{ StockCount : reviews
+  StockCount |o--o| StockCount : replacedBy
+  StockCount ||--|{ CountLine : observes
+  StockBalance |o--o{ CountLine : quantitySnapshot
+  Asset |o--o{ CountLine : assetSnapshot
+  CountLine ||--o| Adjustment : authorizes
+  StockMovement |o--o| Adjustment : posts
+```

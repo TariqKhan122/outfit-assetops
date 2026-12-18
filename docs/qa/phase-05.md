@@ -4,7 +4,7 @@ Branch is feat/phase-05-custody-requests. The base is 3705ad40cd99d677f12934a744
 
 The six migrations applied to a fresh PostgreSQL 19 test database. The custody migration upgraded a populated Phase 04 fixture database, and Prisma reported no schema difference after the upgrade. Checks used fictional employees, equipment, and vendors.
 
-Phase 05 hosted CI is configured with the custody suite and awaits the authorized branch push. Scheduled reminders and the notification inbox belong to Phase 08. This phase records manual escalations and creates scoped in-app notification records.
+Phase 05 was pushed at 0f2a73789382b65c754b45ae9fb5ffd4a81737a1. [Hosted CI passed on PostgreSQL 17](https://github.com/TariqKhan122/outfit-assetops/actions/runs/50294807554). Scheduled reminders and the notification inbox belong to Phase 08. This phase records manual escalations and creates scoped in-app notification records.
 
 | Check | Local evidence |
 |---|---|

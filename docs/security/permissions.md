@@ -58,3 +58,16 @@ A department-scoped asset reader may read a record only when current custody bel
 | Inspect a physical asset return | Scoped inventory officer with authority for the original issue context and intake location. |
 | Approve a consumable return or loss/damage disposition | Independent scoped manager. Consumable returns require physical confirmation that goods are unused. |
 | Escalate overdue or offboarding custody | Inventory officer in scope. Creates at most one escalation per assignment and notifies scoped managers. |
+
+## Phase 06 stock control permissions
+
+| Operation | Access |
+|---|---|
+| Transfer stock or an available serialized asset | Inventory grant at both locations, or global administrator. |
+| Read transfers | A stock reader in scope at both locations, or global administrator. |
+| Start counts or linked recounts | Inventory grant at the counted location, or global administrator. |
+| Record and submit a count | The count owner with current inventory authority at the location. |
+| Review a count or post a reversal | A scoped manager who differs from the initiating actor. Transfer reversals require manager authority at both locations. |
+| Read counts, ledger and reconciliation or export CSV | Location-scoped inventory, manager, auditor, IT or procurement grant, or global administrator. |
+
+The API applies scope before returns, totals or export. Department-only grants do not confer shared stock access.

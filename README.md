@@ -61,6 +61,12 @@ Open Employee requests and custody from the workspace. In the fictional demo, no
 
 See the [custody API](docs/api/phase-05.md), [custody and returns decision](docs/architecture/employee-custody.md), and [verification record](docs/qa/phase-05.md). The PostgreSQL integration suite runs with `npm --prefix backend run test:custody` after building and migrating the isolated TEST_DATABASE_URL.
 
+## Stock control and reconciliation
+
+Open Stock control from the workspace. The fictional inventory officer can move stock between the equipment store and Cabinet A, start a physical count, record observations, and submit it. The fictional manager reviews the evidence. Reconciliation compares balances to signed ledger totals for each item and location.
+
+See the [stock control API](docs/api/phase-06.md), [posting and reconciliation design](docs/architecture/stock-control.md), and [verification record](docs/qa/phase-06.md). After migration and build, run `npm --prefix backend run test:stock` against a dedicated TEST_DATABASE_URL.
+
 ## Checks
 
 See the [Phase 02 verification record](docs/qa/phase-02.md) for results and pending hosted checks.

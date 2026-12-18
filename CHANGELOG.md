@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add atomic consumable and serialized location transfers with scoped history and linked reversals.
+- Add physical counts, independent variance approval, version-checked adjustments, and ledger reconciliation with CSV export.
+
 - Add employee requests, partial approval and fulfillment, audited direct issue, and procurement links for uncovered demand.
 - Add asset handover, acknowledgment, custody, inspected returns, consumable return approvals, and offboarding and overdue escalation.
 
