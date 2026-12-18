@@ -2,5 +2,9 @@
 
 ## Unreleased
 
+- Add the PostgreSQL schema, integrity and relationship-index migrations, and fictional Lahore seed.
+- Add server-managed authentication, administrator invitations and recovery, scoped grants, audit events, and directory administration.
+- Add OpenAPI, the ERD, isolated PostgreSQL integration tests, and authenticated browser coverage.
+
 - Establish independent Next.js and NestJS applications, validated service configuration, a foundation screen, and API liveness.
 - Add lockfile-based setup and local and CI quality checks.

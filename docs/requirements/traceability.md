@@ -74,3 +74,7 @@ All rows await implementation evidence. Verify applicable requirements again in 
 | CO-03 | ? | Accepted with integration boundary | 00, 02, 10 | AC-04, AC-13 |
 | SUP-01 | ? | Shortage and procurement linkage | 04, 05 | AC-07 |
 | SUP-02 | ? | Cross-department fulfillment | 02, 05 | T02, AC-07 |
+
+## Phase 02 evidence
+
+FR-A01?A05 and FR-D01?D03 are exercised through the [Phase 02 verification record](../qa/phase-02.md). The Phase 02 [ERD](../database/erd.md), [API contract](../api/phase-02.md) and [permission policy](../security/permissions.md) document the implementation. Later-phase workflow evidence and the final acceptance sweep remain scheduled in the matrix.

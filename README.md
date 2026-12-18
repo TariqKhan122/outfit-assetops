@@ -28,10 +28,29 @@ Open http://127.0.0.1:3000. The API listens on http://127.0.0.1:3001 by default 
 
 The apps use local defaults. For overrides, copy backend/.env.example to backend/.env and frontend/.env.example to frontend/.env.local. A malformed API bind address, port or web API origin fails startup. The built web app expects the same API origin configuration as development.
 
+## PostgreSQL and accounts
+
+Provision a PostgreSQL 15+ database for development. Copy the backend environment example and set DATABASE_URL to that database. Use the example's APP_ORIGIN when opening the local web server. Apply migrations and build the API.
+
+```sh
+npm --prefix backend run db:migrate
+npm --prefix backend run build
+```
+
+For a fictional demo, set ALLOW_FICTIONAL_SEED=1 and a locally chosen DEMO_PASSWORD of at least 12 characters, then run `npm --prefix backend run db:seed`. The database name must end in _dev, _test, or _demo. Sign in as samira.q@example.test, zayan.m@example.test, or noor.g@example.test with the locally chosen password. The seed leaves existing passwords and inventory postings in place on reruns. Keep local passwords out of committed files.
+
+For an empty real user directory, securely inject BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD and run `npm --prefix backend run db:bootstrap-admin` once. Remove those variables afterward. Production requires an HTTPS APP_ORIGIN and a PostgreSQL URL. Have the first administrator invite users and assign grants from the workspace after sign-in. Administrators deliver one-time access codes through an approved private channel.
+
+Read the [ERD](docs/database/erd.md), [API contract](docs/api/phase-02.md), and [permission matrix](docs/security/permissions.md). Access the generated contract at `/api/v1/docs-json`.
+
 ## Checks
+
+See the [Phase 02 verification record](docs/qa/phase-02.md) for results and pending hosted checks.
 
 See the [Phase 01 verification record](docs/qa/phase-01.md) for local results and screenshot locations.
 
 Install the Chromium browser with npx --prefix frontend playwright install chromium. On Linux CI use --with-deps. Run npm run check for formatting, lint, type checking, production builds, unit checks, and browser smoke on desktop and mobile viewports. See package.json for individual tasks. Run npm run build before invoking the unit or smoke tests separately.
 
-The Phase 01 foundation liveness check describes API reachability. PostgreSQL readiness, identity, and inventory functionality begin in later approved phases. See the [tooling decision](docs/architecture/foundation-tooling.md) and [contribution guide](CONTRIBUTING.md).
+For database integration tests, migrate an isolated database with a name ending in _test, set TEST_DATABASE_URL to its URL, build, and run `npm --prefix backend run test:integration`. For the authenticated browser smoke test, set DATABASE_URL to a freshly migrated test database and TEST_DEMO_PASSWORD to a locally chosen test password. The browser runner seeds that database before startup. Keep the same password when rerunning against an already seeded database. The foundation liveness probe and the PostgreSQL readiness probe are available at `/api/v1/health/live` and `/api/v1/health/ready`.
+
+See the [tooling decision](docs/architecture/foundation-tooling.md) and [contribution guide](CONTRIBUTING.md).
