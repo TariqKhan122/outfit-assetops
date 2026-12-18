@@ -27,6 +27,12 @@ const fixtureAccounts = [
     email: "mira.s@example.test",
     role: "MANAGER",
   },
+  {
+    employeeNumber: "FIC-1005",
+    displayName: "Hamza Naveed",
+    email: "hamza.n@example.test",
+    role: "PROCUREMENT",
+  },
 ] as const;
 
 async function seed() {
@@ -111,7 +117,9 @@ async function seed() {
               roleGrantByUser: {
                 create: {
                   role: { connect: { code: fixture.role } },
-                  ...(["INVENTORY", "MANAGER"].includes(fixture.role)
+                  ...(["INVENTORY", "MANAGER", "PROCUREMENT"].includes(
+                    fixture.role,
+                  )
                     ? { site: { connect: { id: site.id } } }
                     : {}),
                 },
@@ -123,6 +131,17 @@ async function seed() {
 
       const officer = await tx.user.findUniqueOrThrow({
         where: { email: fixtureAccounts[1].email },
+      });
+      await tx.vendor.upsert({
+        where: { normalizedName: "fictional lahore office supply" },
+        update: {},
+        create: {
+          name: "Fictional Lahore Office Supply",
+          normalizedName: "fictional lahore office supply",
+          contactName: "Fictional Sales Desk",
+          email: "supplies@example.test",
+          notes: "Demo vendor for local procurement exercises.",
+        },
       });
       const employee = await tx.employee.findUniqueOrThrow({
         where: { employeeNumber: fixtureAccounts[2].employeeNumber },

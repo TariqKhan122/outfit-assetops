@@ -332,6 +332,16 @@ export class DirectoryService {
               (await tx.roleGrant.count({ where: { locationId: id } })) ||
               (await tx.openingBatch.count({
                 where: { locationId: id, status: "SUBMITTED" },
+              })) ||
+              (await tx.purchaseOrderLine.count({
+                where: {
+                  destinationId: id,
+                  order: {
+                    status: {
+                      in: ["APPROVED", "ISSUED", "PARTIALLY_RECEIVED"],
+                    },
+                  },
+                },
               }))
             )
               throw new ConflictException("Location has active dependencies.");

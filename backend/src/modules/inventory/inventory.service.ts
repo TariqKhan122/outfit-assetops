@@ -354,11 +354,15 @@ export class InventoryService {
     const source = Prisma.sql`
       WITH incoming AS (
         SELECT p."itemId", p."destinationId" AS "locationId",
-          SUM(GREATEST(p.ordered - p.cancelled - COALESCE(r.accepted, 0), 0))::double precision AS quantity
+          SUM(GREATEST(p.ordered - p.cancelled - COALESCE(r.received, 0), 0))::double precision AS quantity
         FROM "PurchaseOrderLine" p
         JOIN "PurchaseOrder" o ON o.id = p."orderId"
         JOIN "Location" d ON d.id = p."destinationId" AND d."siteId" = o."siteId"
-        LEFT JOIN LATERAL (SELECT SUM(accepted) AS accepted FROM "ReceiptLine" WHERE "orderLineId" = p.id) r ON TRUE
+        LEFT JOIN LATERAL (
+          SELECT SUM(r.accepted::bigint + r.quarantined) -
+            COALESCE((SELECT SUM(c.accepted::bigint + c.quarantined) FROM "ReceiptCorrectionLine" c JOIN "ReceiptLine" original ON original.id=c."receiptLineId" WHERE original."orderLineId"=p.id),0) AS received
+          FROM "ReceiptLine" r WHERE r."orderLineId"=p.id
+        ) r ON TRUE
         WHERE o.status IN ('ISSUED', 'PARTIALLY_RECEIVED')
         GROUP BY p."itemId", p."destinationId"
       ), pairs AS (

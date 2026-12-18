@@ -161,6 +161,7 @@ model Department {
   purchaseRequestByDepartment PurchaseRequest[] @relation("PurchaseRequest_department")
   fulfillmentByDepartment     Fulfillment[]     @relation("Fulfillment_department")
   auditEventByDepartment      AuditEvent[]      @relation("AuditEvent_department")
+  purchaseOrders              PurchaseOrder[]   @relation("PurchaseOrder_department")
 
   @@unique([siteId, code])
   @@unique([id, siteId])
@@ -224,6 +225,8 @@ model User {
   attachmentByUploader        Attachment[]        @relation("Attachment_uploader")
   openingSubmissions          OpeningBatch[]      @relation("OpeningSubmitter")
   openingReviews              OpeningBatch[]      @relation("OpeningReviewer")
+  createdOrders               PurchaseOrder[]     @relation("PurchaseOrder_creator")
+  receiptCorrections          ReceiptCorrection[]
 
   @@index([employeeId])
 }
@@ -376,9 +379,15 @@ model PurchaseRequest {
   requester                    User                  @relation("PurchaseRequest_requester", fields: [requesterId], references: [id], onDelete: Restrict)
   purchaseRequestLineByRequest PurchaseRequestLine[] @relation("PurchaseRequestLine_request")
   approvalByPurchaseRequest    Approval[]            @relation("Approval_purchaseRequest")
+  desiredOn                    DateTime?             @db.Date
+  submittedAt                  DateTime?             @db.Timestamptz(3)
+  revisionOfId                 String?               @db.Uuid
+  revisionOf                   PurchaseRequest?      @relation("PurchaseRequest_revision", fields: [revisionOfId], references: [id], onDelete: Restrict)
+  revisions                    PurchaseRequest[]     @relation("PurchaseRequest_revision")
 
   @@index([departmentId, status])
   @@index([requesterId])
+  @@index([revisionOfId])
 }
 
 model PurchaseRequestLine {
@@ -392,6 +401,7 @@ model PurchaseRequestLine {
   employeeRequestLine            RequestLine?        @relation("PurchaseRequestLine_employeeRequestLine", fields: [employeeRequestLineId], references: [id], onDelete: Restrict)
   item                           Item                @relation("PurchaseRequestLine_item", fields: [itemId], references: [id], onDelete: Restrict)
   purchaseOrderLineByRequestLine PurchaseOrderLine[] @relation("PurchaseOrderLine_requestLine")
+  estimate                       Decimal?            @db.Decimal(18, 4)
 
   @@index([employeeRequestLineId])
   @@index([itemId])
@@ -413,9 +423,22 @@ model PurchaseOrder {
   receiptByOrder           Receipt[]           @relation("Receipt_order")
   approvalByOrder          Approval[]          @relation("Approval_order")
   attachmentByOrder        Attachment[]        @relation("Attachment_order")
+  departmentId             String?             @db.Uuid
+  createdById              String?             @db.Uuid
+  revisionOfId             String?             @db.Uuid
+  exceptionReason          String?
+  notes                    String?
+  issuedAt                 DateTime?           @db.Timestamptz(3)
+  department               Department?         @relation("PurchaseOrder_department", fields: [departmentId, siteId], references: [id, siteId], onDelete: Restrict)
+  createdBy                User?               @relation("PurchaseOrder_creator", fields: [createdById], references: [id], onDelete: Restrict)
+  revisionOf               PurchaseOrder?      @relation("PurchaseOrder_revision", fields: [revisionOfId], references: [id], onDelete: Restrict)
+  revisions                PurchaseOrder[]     @relation("PurchaseOrder_revision")
 
   @@index([siteId, status])
   @@index([vendorId])
+  @@index([departmentId, siteId])
+  @@index([createdById])
+  @@index([revisionOfId])
 }
 
 model PurchaseOrderLine {
@@ -441,18 +464,20 @@ model PurchaseOrderLine {
 }
 
 model Receipt {
-  id                   String        @id @default(uuid()) @db.Uuid
-  orderId              String        @db.Uuid
-  locationId           String        @db.Uuid
-  postedById           String        @db.Uuid
-  operationKey         String        @unique @db.Uuid
-  reference            String        @unique
-  receivedAt           DateTime      @default(now()) @db.Timestamptz(3)
-  order                PurchaseOrder @relation("Receipt_order", fields: [orderId], references: [id], onDelete: Restrict)
-  location             Location      @relation("Receipt_location", fields: [locationId], references: [id], onDelete: Restrict)
-  postedBy             User          @relation("Receipt_postedBy", fields: [postedById], references: [id], onDelete: Restrict)
-  receiptLineByReceipt ReceiptLine[] @relation("ReceiptLine_receipt")
-  attachmentByReceipt  Attachment[]  @relation("Attachment_receipt")
+  id                   String              @id @default(uuid()) @db.Uuid
+  orderId              String              @db.Uuid
+  locationId           String              @db.Uuid
+  postedById           String              @db.Uuid
+  operationKey         String              @unique @db.Uuid
+  reference            String              @unique
+  receivedAt           DateTime            @default(now()) @db.Timestamptz(3)
+  order                PurchaseOrder       @relation("Receipt_order", fields: [orderId], references: [id], onDelete: Restrict)
+  location             Location            @relation("Receipt_location", fields: [locationId], references: [id], onDelete: Restrict)
+  postedBy             User                @relation("Receipt_postedBy", fields: [postedById], references: [id], onDelete: Restrict)
+  receiptLineByReceipt ReceiptLine[]       @relation("ReceiptLine_receipt")
+  attachmentByReceipt  Attachment[]        @relation("Attachment_receipt")
+  payloadHash          String?             @db.Char(64)
+  corrections          ReceiptCorrection[]
 
   @@index([locationId])
   @@index([orderId])
@@ -460,16 +485,19 @@ model Receipt {
 }
 
 model ReceiptLine {
-  id                         String            @id @default(uuid()) @db.Uuid
-  receiptId                  String            @db.Uuid
-  orderLineId                String            @db.Uuid
+  id                         String                  @id @default(uuid()) @db.Uuid
+  receiptId                  String                  @db.Uuid
+  orderLineId                String                  @db.Uuid
   accepted                   Int
-  quarantined                Int               @default(0)
-  rejected                   Int               @default(0)
-  receipt                    Receipt           @relation("ReceiptLine_receipt", fields: [receiptId], references: [id], onDelete: Restrict)
-  orderLine                  PurchaseOrderLine @relation("ReceiptLine_orderLine", fields: [orderLineId], references: [id], onDelete: Restrict)
-  assetByReceiptLine         Asset[]           @relation("Asset_receiptLine")
-  stockMovementByReceiptLine StockMovement[]   @relation("StockMovement_receiptLine")
+  quarantined                Int                     @default(0)
+  rejected                   Int                     @default(0)
+  receipt                    Receipt                 @relation("ReceiptLine_receipt", fields: [receiptId], references: [id], onDelete: Restrict)
+  orderLine                  PurchaseOrderLine       @relation("ReceiptLine_orderLine", fields: [orderLineId], references: [id], onDelete: Restrict)
+  assetByReceiptLine         Asset[]                 @relation("Asset_receiptLine")
+  stockMovementByReceiptLine StockMovement[]         @relation("StockMovement_receiptLine")
+  condition                  AssetCondition?
+  discrepancyReason          String?
+  correctionLines            ReceiptCorrectionLine[]
 
   @@index([orderLineId])
   @@index([receiptId])
@@ -554,28 +582,30 @@ model Transfer {
 }
 
 model StockMovement {
-  id                      String          @id @default(uuid()) @db.Uuid
-  balanceId               String          @db.Uuid
-  actorId                 String          @db.Uuid
-  receiptLineId           String?         @db.Uuid
-  transferId              String?         @db.Uuid
-  reversesId              String?         @db.Uuid
-  operationKey            String          @unique @db.Uuid
+  id                      String                 @id @default(uuid()) @db.Uuid
+  balanceId               String                 @db.Uuid
+  actorId                 String                 @db.Uuid
+  receiptLineId           String?                @db.Uuid
+  transferId              String?                @db.Uuid
+  reversesId              String?                @db.Uuid
+  operationKey            String                 @unique @db.Uuid
   kind                    MovementKind
   quantity                Int
   reason                  String
   reference               String
-  occurredAt              DateTime        @default(now()) @db.Timestamptz(3)
-  balance                 StockBalance    @relation("StockMovement_balance", fields: [balanceId], references: [id], onDelete: Restrict)
-  actor                   User            @relation("StockMovement_actor", fields: [actorId], references: [id], onDelete: Restrict)
-  receiptLine             ReceiptLine?    @relation("StockMovement_receiptLine", fields: [receiptLineId], references: [id], onDelete: Restrict)
-  transfer                Transfer?       @relation("StockMovement_transfer", fields: [transferId], references: [id], onDelete: Restrict)
-  reverses                StockMovement?  @relation("StockMovement_reverses", fields: [reversesId], references: [id], onDelete: Restrict)
-  stockMovementByReverses StockMovement[] @relation("StockMovement_reverses")
-  fulfillmentByMovement   Fulfillment?    @relation("Fulfillment_movement")
-  adjustmentByMovement    Adjustment?     @relation("Adjustment_movement")
-  openingBatchId          String?         @db.Uuid
-  openingBatch            OpeningBatch?   @relation(fields: [openingBatchId], references: [id], onDelete: Restrict)
+  occurredAt              DateTime               @default(now()) @db.Timestamptz(3)
+  balance                 StockBalance           @relation("StockMovement_balance", fields: [balanceId], references: [id], onDelete: Restrict)
+  actor                   User                   @relation("StockMovement_actor", fields: [actorId], references: [id], onDelete: Restrict)
+  receiptLine             ReceiptLine?           @relation("StockMovement_receiptLine", fields: [receiptLineId], references: [id], onDelete: Restrict)
+  transfer                Transfer?              @relation("StockMovement_transfer", fields: [transferId], references: [id], onDelete: Restrict)
+  reverses                StockMovement?         @relation("StockMovement_reverses", fields: [reversesId], references: [id], onDelete: Restrict)
+  stockMovementByReverses StockMovement[]        @relation("StockMovement_reverses")
+  fulfillmentByMovement   Fulfillment?           @relation("Fulfillment_movement")
+  adjustmentByMovement    Adjustment?            @relation("Adjustment_movement")
+  openingBatchId          String?                @db.Uuid
+  openingBatch            OpeningBatch?          @relation(fields: [openingBatchId], references: [id], onDelete: Restrict)
+  receiptCorrectionLineId String?                @unique @db.Uuid
+  receiptCorrectionLine   ReceiptCorrectionLine? @relation(fields: [receiptCorrectionLineId], references: [id], onDelete: Restrict)
 
   @@index([balanceId, occurredAt])
   @@index([actorId])
@@ -795,19 +825,24 @@ model AuditEvent {
 }
 
 model Attachment {
-  id         String           @id @default(uuid()) @db.Uuid
-  orderId    String?          @db.Uuid
-  receiptId  String?          @db.Uuid
-  uploaderId String           @db.Uuid
-  storageKey String           @unique
-  fileName   String
-  mimeType   String
-  bytes      Int
-  status     AttachmentStatus @default(PENDING_SCAN)
-  createdAt  DateTime         @default(now()) @db.Timestamptz(3)
-  order      PurchaseOrder?   @relation("Attachment_order", fields: [orderId], references: [id], onDelete: Restrict)
-  receipt    Receipt?         @relation("Attachment_receipt", fields: [receiptId], references: [id], onDelete: Restrict)
-  uploader   User             @relation("Attachment_uploader", fields: [uploaderId], references: [id], onDelete: Restrict)
+  id          String             @id @default(uuid()) @db.Uuid
+  orderId     String?            @db.Uuid
+  receiptId   String?            @db.Uuid
+  uploaderId  String             @db.Uuid
+  storageKey  String             @unique
+  fileName    String
+  mimeType    String
+  bytes       Int
+  status      AttachmentStatus   @default(PENDING_SCAN)
+  createdAt   DateTime           @default(now()) @db.Timestamptz(3)
+  order       PurchaseOrder?     @relation("Attachment_order", fields: [orderId], references: [id], onDelete: Restrict)
+  receipt     Receipt?           @relation("Attachment_receipt", fields: [receiptId], references: [id], onDelete: Restrict)
+  uploader    User               @relation("Attachment_uploader", fields: [uploaderId], references: [id], onDelete: Restrict)
+  digest      String?            @db.Char(64)
+  contents    Bytes?
+  scanAt      DateTime?          @db.Timestamptz(3)
+  retainUntil DateTime?          @db.Timestamptz(3)
+  purpose     AttachmentPurpose?
 
   @@index([orderId])
   @@index([receiptId])
@@ -844,4 +879,48 @@ model OpeningBatch {
   @@index([status, submittedAt])
   @@index([submittedById])
   @@index([reviewedById])
+}
+
+enum AttachmentPurpose {
+  INVOICE
+  DELIVERY_NOTE
+}
+
+enum ReceiptCorrectionKind {
+  REVERSAL
+  VENDOR_RETURN
+}
+
+model ReceiptCorrection {
+  id           String                  @id @default(uuid()) @db.Uuid
+  receiptId    String                  @db.Uuid
+  recordedById String                  @db.Uuid
+  operationKey String                  @unique @db.Uuid
+  reference    String                  @unique
+  kind         ReceiptCorrectionKind
+  payloadHash  String                  @db.Char(64)
+  reason       String
+  recordedAt   DateTime                @default(now()) @db.Timestamptz(3)
+  receipt      Receipt                 @relation(fields: [receiptId], references: [id], onDelete: Restrict)
+  recordedBy   User                    @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+  lines        ReceiptCorrectionLine[]
+
+  @@index([receiptId, recordedAt])
+  @@index([recordedById])
+}
+
+model ReceiptCorrectionLine {
+  id            String            @id @default(uuid()) @db.Uuid
+  correctionId  String            @db.Uuid
+  receiptLineId String            @db.Uuid
+  accepted      Int
+  quarantined   Int
+  rejected      Int
+  assetIds      String[]          @db.Uuid
+  correction    ReceiptCorrection @relation(fields: [correctionId], references: [id], onDelete: Restrict)
+  receiptLine   ReceiptLine       @relation(fields: [receiptLineId], references: [id], onDelete: Restrict)
+  movement      StockMovement?
+
+  @@unique([correctionId, receiptLineId])
+  @@index([receiptLineId])
 }

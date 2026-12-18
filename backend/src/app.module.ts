@@ -1,3 +1,8 @@
+import { AttachmentsService } from "./modules/procurement/attachments.service";
+import { ReceivingService } from "./modules/procurement/receiving.service";
+import { PurchaseOrderService } from "./modules/procurement/order.service";
+import { PurchaseRequestService } from "./modules/procurement/request.service";
+import { ProcurementController } from "./modules/procurement/procurement.controller";
 import { InventoryController } from "./modules/inventory/inventory.controller";
 import { CatalogService } from "./modules/inventory/catalog.service";
 import { InventoryService } from "./modules/inventory/inventory.service";
@@ -19,6 +24,7 @@ import { HealthController } from "./modules/health/health.controller";
     AuthController,
     UsersController,
     InventoryController,
+    ProcurementController,
     DirectoryController,
   ],
   providers: [
@@ -28,6 +34,10 @@ import { HealthController } from "./modules/health/health.controller";
     CatalogService,
     InventoryService,
     OpeningService,
+    PurchaseRequestService,
+    PurchaseOrderService,
+    ReceivingService,
+    AttachmentsService,
     { provide: APP_GUARD, useClass: AccessGuard },
   ],
 })
