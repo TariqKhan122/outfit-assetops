@@ -577,3 +577,69 @@ body {
 .custody-record > summary {
   line-height: 1.8;
 }
+.insights-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
+}
+
+.insights-shell button.metric-card,
+.insights-metrics > div {
+  display: grid;
+  gap: 0.4rem;
+  text-align: left;
+  padding: 1rem;
+  color: var(--color-ink);
+  background: var(--color-canvas);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+}
+
+.metric-card strong,
+.insights-metrics dd {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+
+.insights-bars {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  max-width: 38rem;
+}
+
+.insights-bars > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.insights-bars meter {
+  width: 100%;
+}
+
+.insights-table {
+  overflow-x: auto;
+}
+
+.insights-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.insights-table :is(th, td, caption) {
+  padding: 0.65rem;
+  text-align: left;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.insights-table small {
+  display: block;
+  color: var(--color-muted);
+}
+
+.insights-shell .inventory-preview {
+  overflow-wrap: anywhere;
+}

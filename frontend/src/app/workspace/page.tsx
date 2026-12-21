@@ -36,6 +36,8 @@ export default async function Workspace() {
               ),
           )) && <Link href="/workspace/stock-control">Stock control</Link>}
         <SignOut />
+        <Link href="/workspace/insights">Insights and reports</Link>
+        <Link href="/workspace/insights?view=inbox">Notifications</Link>
         {roles.some((role) =>
           [
             "ADMIN",
