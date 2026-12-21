@@ -81,6 +81,10 @@ The API process checks for reminder work every minute. Defaults evaluate stock e
 
 ## Checks
 
+For the hardening browser matrix, set `TEST_BROWSER_MATRIX=portable` and install Playwright Chromium, Firefox, and WebKit. Use `installed` to include locally installed Google Chrome and Microsoft Edge. Set `TEST_DEMO_PASSWORD` and use a fresh migrated browser database for the fictional authenticated scenarios.
+
+For the SRS load benchmark, build the backend and set `BENCHMARK_DATABASE_URL` to a migrated loopback PostgreSQL database ending in `_bench_test`. Run `npm --prefix backend run test:performance` with other workloads stopped. The benchmark records p95 latency and HTTP failures for 100 concurrent authenticated clients.
+
 See the [Phase 02 verification record](docs/qa/phase-02.md) for results and pending hosted checks.
 
 See the [Phase 01 verification record](docs/qa/phase-01.md) for local results and screenshot locations.

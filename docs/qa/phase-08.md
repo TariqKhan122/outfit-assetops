@@ -14,6 +14,6 @@ Branch `feat/phase-08-insights` starts from Phase 07 commit `d54bc153a7a10e7eb18
 
 The Phase 08 integration suite passed 4 of 4 tests locally. The first [hosted PostgreSQL 17 run](https://github.com/TariqKhan122/outfit-assetops/actions/runs/50748509666) applied migrations and passed the browser, identity, catalog and procurement checks. Custody stopped in fixture setup with HTTP 429 when successive suites shared a database and exhausted the login throttle. The remaining suites were skipped.
 
-The workflow now migrates a separate test database for each backend suite so login attempts cannot accumulate across suites. The application throttle is unchanged. All 34 tests across the seven backend suites passed locally using fresh, separate PostgreSQL 19 databases. Hosted verification of the corrected workflow remains pending.
+The workflow now migrates a separate test database for each backend suite so login attempts cannot accumulate across suites. The application throttle is unchanged. All 34 tests across the seven backend suites passed locally using fresh, separate PostgreSQL 19 databases. Phase 08 closed at `91baef867b1104e83fe03cb80882778f8e88724e` after [all corrected hosted checks passed on PostgreSQL 17](https://github.com/TariqKhan122/outfit-assetops/actions/runs/50749502011).
 
 Operational reports and audit exports are capped at 10,000 rows. Reminder timing is configurable and low-stock detection is sampled at the configured interval. Preventive maintenance cadence, email delivery and retention remain stakeholder decisions.
