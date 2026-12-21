@@ -4,6 +4,7 @@
 
 - Require a recount when the membership of a physical stock snapshot changes.
 - Add keyboard navigation, page titles, browser security headers, and expanded automated hardening checks.
+- Reduce session lookups and inventory page work while preserving scoped, exact results.
 
 - Add scoped dashboard drill-downs, filtered operational reports, currency-separated purchase totals, and audited CSV exports.
 - Add a private reminder inbox, run health history, and correlation-linked redacted audit history.

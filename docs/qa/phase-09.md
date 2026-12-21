@@ -37,4 +37,32 @@ The initial desktop and Pixel run reported 13 passing cases and nine profile-spe
 
 The dashboard returned nine HTTP errors before query tuning. It returned zero in both follow-up runs. The balance list reached 476 ms in the intermediate run, then 692 ms in the final run. The final benchmark exited with failure because both list routes missed the target. The catalog and insights integration suites passed after the final query changes, including foreign asset filtering, empty-page totals, and dashboard-to-report parity.
 
-AC-12 remains open for repeatable list latency and broader manual accessibility evidence. The Phase 09 hosted branch check on PostgreSQL 17 awaits push authorization. The benchmark runs separately from CI because its latency measurements depend on the workstation and database resources.
+## AC-12 follow-up
+
+The failed measurements above are the baseline for this follow-up. PostgreSQL `EXPLAIN (ANALYZE, BUFFERS)` on the same fictional fixture found that the serialized register sorted all 10,000 visible tags before taking 25. The stock list materialized full balances and ran balance and reorder joins for all 1,000 pairs before slicing. Prisma query events also recorded four session and grant statements on each authenticated request.
+
+The first pages of the location-scoped register now select ordered candidates through a location-and-tag index and merge them in global tag order. Each location supplies at most the requested offset plus limit. Exact counts and rows still share one statement snapshot. Search, deeper pagination, and department or employee custody scopes retain full scoped filtering. Stock balance queries scope the pair list, filter and count it, and compute incoming receipt quantities only for the selected page. The low-stock filter still evaluates stock and reorder rules before pagination. The session query now reads revocation, expiration, account activity, and grants in one fresh statement per request.
+
+The SQL-only revision passed once, then missed the stock-balance target at 586 ms and the dashboard target at 2,313 ms on a fresh repeat. The final revision sends the already-parameterized session and measured read queries directly through the same PostgreSQL connection pool used by Prisma. This removes ORM processing from those read paths and retains the original pool settings, authorization, response fields, transaction boundaries, benchmark fixture and request schedule.
+
+| Profiled SQL | Prior | Tuned |
+|---|---:|---:|
+| Serialized register execution | 8.133 ms | 3.787 ms |
+| Stock balance execution | 7.038 ms | 2.377 ms |
+| Stock balance shared-buffer hits | 6,928 | 143 |
+| Session and grant statements | 4 | 1 |
+
+| Route | First final-query run p95 | Confirmation p95 | Target |
+|---|---:|---:|---:|
+| Serialized asset register | 440 ms | 434 ms | <500 ms |
+| Stock balances | 331 ms | 276 ms | <500 ms |
+| Bounded movement report | 795 ms | 750 ms | <2,000 ms |
+| Dashboard | 1,739 ms | 1,683 ms | <2,000 ms |
+
+Both unchanged 100-client runs used fresh PostgreSQL 19.0 databases and completed with zero HTTP errors across all 1,200 requests per run. The AC-12 performance targets passed locally on both runs.
+
+Targeted identity, catalog, stock and insights regression suites passed all 21 tests. This includes role scope, session revocation, exact first and second page totals across locations, empty pages, low stock and incoming quantities, and dashboard-to-report parity. The new index migration applied to both empty and populated PostgreSQL 19 fixtures, and Prisma reported no schema drift.
+
+The new 320 CSS pixel Chromium check reproduced page-level overflow on maintenance. Flexible grid tracks and shrinkable controls corrected the layout. The rebuilt app passed all seven workspace reflow checks plus unobscured keyboard focus and skip-link activation. The same run had no axe violations in the sampled desktop workspace states. Both final mobile compatibility scenarios passed using emulated Android Chromium and iOS WebKit.
+
+The final manual checks require a participant with a physical Android device and iPhone and access to the fictional pilot environment. Run the inventory, maintenance and custody tasks with touch and device zoom, and read their form labels, validation messages, table headings and dynamic status updates with TalkBack or VoiceOver. A desktop assistive-technology reviewer should also exercise the keyboard path and check NVDA announcements through form completion. These sessions and an exhaustive audit of interactive states remain open. The Phase 09 hosted branch check on PostgreSQL 17 awaits push authorization.
