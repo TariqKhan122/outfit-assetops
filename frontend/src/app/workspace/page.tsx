@@ -36,6 +36,18 @@ export default async function Workspace() {
               ),
           )) && <Link href="/workspace/stock-control">Stock control</Link>}
         <SignOut />
+        {roles.some((role) =>
+          [
+            "ADMIN",
+            "EMPLOYEE",
+            "INVENTORY",
+            "MANAGER",
+            "IT",
+            "AUDITOR",
+          ].includes(role),
+        ) && (
+          <Link href="/workspace/maintenance">Maintenance and lifecycle</Link>
+        )}
       </div>
       {roles.length ? (
         <p>Roles: {roles.map((role) => role.toLowerCase()).join(", ")}</p>
