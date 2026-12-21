@@ -8,6 +8,7 @@ import {
   createParamDecorator,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
+import { Prisma } from "../../generated/prisma/client";
 import type { RoleCode } from "../../generated/prisma/enums";
 import { Database } from "../../database/database";
 import { digest } from "./password";
@@ -111,36 +112,26 @@ export class AccessGuard implements CanActivate {
       matches.length === 1 ? matches[0].slice("assetops_session=".length) : "";
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new UnauthorizedException();
     const tokenHash = digest(token);
-    const session = await this.db.client.session.findFirst({
-      where: {
-        tokenHash,
-        revokedAt: null,
-        expiresAt: { gt: new Date() },
-        user: { active: true },
-      },
-      select: {
-        user: {
-          select: {
-            id: true,
-            email: true,
-            employeeId: true,
-            roleGrantByUser: {
-              select: {
-                role: { select: { code: true } },
-                siteId: true,
-                departmentId: true,
-                locationId: true,
-              },
-            },
-          },
-        },
-      },
-    });
+    const [session] = await this.db.query<
+      Omit<Principal, "sessionHash">
+    >(Prisma.sql`
+      SELECT u.id, u.email, u."employeeId", COALESCE(g.grants, '[]'::jsonb) AS grants
+      FROM "Session" s
+      JOIN "User" u ON u.id = s."userId"
+      LEFT JOIN LATERAL (
+        SELECT jsonb_agg(jsonb_build_object(
+          'role', jsonb_build_object('code', r.code), 'siteId', g."siteId",
+          'departmentId', g."departmentId", 'locationId', g."locationId"
+        ) ORDER BY g.id) AS grants
+        FROM "RoleGrant" g JOIN "Role" r ON r.id = g."roleId"
+        WHERE g."userId" = u.id
+      ) g ON true
+      WHERE s."tokenHash" = ${tokenHash} AND s."revokedAt" IS NULL
+        AND s."expiresAt" > statement_timestamp() AND u.active
+    `);
     if (!session) throw new UnauthorizedException();
-    const { roleGrantByUser, ...user } = session.user;
     request.principal = {
-      ...user,
-      grants: roleGrantByUser,
+      ...session,
       sessionHash: tokenHash,
     };
     return true;

@@ -482,6 +482,49 @@ test("stock and asset read models reconcile balances, incoming, thresholds, time
     200,
   );
   assert.deepEqual(pastLast, { items: [], total: 1, page: 2, pageSize: 25 });
+  const secondLocation = await db.location.create({
+    data: { siteId, code: "SATELLITE", name: "Fictional satellite store" },
+  });
+  const original = await db.asset.findUniqueOrThrow({ where: { id: assetId } });
+  const firstTag = `A-${key}`;
+  await db.asset.create({
+    data: {
+      tag: firstTag,
+      itemId: original.itemId,
+      locationId: secondLocation.id,
+      condition: "GOOD",
+      state: "IN_STOCK",
+    },
+  });
+  const firstPage = await action(
+    "/inventory/assets?pageSize=1",
+    inventory,
+    "GET",
+    undefined,
+    200,
+  );
+  const secondPage = await action(
+    "/inventory/assets?pageSize=1&page=2",
+    inventory,
+    "GET",
+    undefined,
+    200,
+  );
+  assert.equal(firstPage.total, 2);
+  assert.equal(secondPage.total, 2);
+  assert.deepEqual(
+    [firstPage.items[0].tag, secondPage.items[0].tag],
+    [firstTag, tag],
+  );
+  const satellite = await action(
+    `/inventory/assets?locationId=${secondLocation.id}&state=IN_STOCK`,
+    inventory,
+    "GET",
+    undefined,
+    200,
+  );
+  assert.equal(satellite.total, 1);
+  assert.equal(satellite.items[0].tag, firstTag);
   const history = await (
     await request(`/inventory/assets/${assetId}/history`, {
       session: inventory,

@@ -194,17 +194,31 @@ export class InventoryService {
     ) {
       throw new BadRequestException("Invalid asset state.");
     }
-    const rows = await this.db.client.$queryRaw<
-      (Prisma.AssetGetPayload<{ select: typeof assetFields }> & {
-        total: number;
-      })[]
-    >`
+    const locationOnly =
+      !search &&
+      skip + take <= 250 &&
+      (isGlobalAdmin(actor) ||
+        (!employeeCustodyId(actor) &&
+          assetGrants(actor).every((grant) => !grant.departmentId)));
+    const state = query.state
+      ? Prisma.sql`AND a.state=${query.state}::"AssetState"`
+      : Prisma.empty;
+    const scope = Prisma.sql`WHERE ${assetListScope(actor)} ${locationId ? Prisma.sql`AND l.id=${locationId}::uuid` : Prisma.empty}`;
+    const paginationQuery = locationOnly
+      ? Prisma.sql`
+      WITH locations AS MATERIALIZED (SELECT l.id FROM "Location" l ${scope}),
+      totals AS (SELECT count(*)::int AS total FROM locations l JOIN "Asset" a ON a."locationId"=l.id WHERE true ${state}),
+      page_ids AS (
+        SELECT candidate.id FROM locations l CROSS JOIN LATERAL (
+          SELECT a.id,a.tag FROM "Asset" a WHERE a."locationId"=l.id ${state}
+          ORDER BY a.tag LIMIT ${skip + take}
+        ) candidate ORDER BY candidate.tag OFFSET ${skip} LIMIT ${take}
+      )`
+      : Prisma.sql`
       WITH visible AS MATERIALIZED (
         SELECT a.id,a.tag FROM "Asset" a JOIN "Location" l ON l.id=a."locationId"
         ${search ? Prisma.sql`JOIN "Item" i ON i.id=a."itemId"` : Prisma.empty}
-        WHERE ${assetListScope(actor)}
-        ${locationId ? Prisma.sql`AND l.id=${locationId}::uuid` : Prisma.empty}
-        ${query.state ? Prisma.sql`AND a.state=${query.state}::"AssetState"` : Prisma.empty}
+        ${scope} ${state}
         ${
           search
             ? Prisma.sql`AND (strpos(lower(a.tag),lower(${search}))>0
@@ -212,7 +226,14 @@ export class InventoryService {
           OR strpos(lower(i.name),lower(${search}))>0)`
             : Prisma.empty
         }
-      ), page_ids AS (SELECT id FROM visible ORDER BY tag OFFSET ${skip} LIMIT ${take}),
+      ), totals AS (SELECT count(*)::int AS total FROM visible),
+      page_ids AS (SELECT id FROM visible ORDER BY tag OFFSET ${skip} LIMIT ${take})`;
+    const rows = await this.db.query<
+      Prisma.AssetGetPayload<{ select: typeof assetFields }> & {
+        total: number;
+      }
+    >(Prisma.sql`
+      ${paginationQuery},
       details AS (
         SELECT a.id,a.tag,a."serialNumber",a."purchaseReference",a.condition,a.state,a."warrantyEndsAt",
           a."createdAt",a."openingBatchId",
@@ -222,8 +243,8 @@ export class InventoryService {
         FROM page_ids p JOIN "Asset" a ON a.id=p.id JOIN "Item" i ON i.id=a."itemId"
         JOIN "Location" l ON l.id=a."locationId" JOIN "Site" s ON s.id=l."siteId"
       )
-      SELECT d.*, totals.total FROM (SELECT count(*)::int AS total FROM visible) totals
-      LEFT JOIN details d ON true ORDER BY d.tag`;
+      SELECT d.*, totals.total FROM totals
+      LEFT JOIN details d ON true ORDER BY d.tag`);
     return {
       items: rows
         .filter((row) => row.id)
@@ -426,49 +447,63 @@ export class InventoryService {
       : scopes.length
         ? Prisma.sql`(${Prisma.join(scopes, " OR ")})`
         : Prisma.sql`FALSE`;
-    const source = Prisma.sql`
-      WITH incoming AS (
-        SELECT p."itemId", p."destinationId" AS "locationId",
-          SUM(GREATEST(p.ordered - p.cancelled - COALESCE(r.received, 0), 0))::double precision AS quantity
-        FROM "PurchaseOrderLine" p
-        JOIN "PurchaseOrder" o ON o.id = p."orderId"
-        JOIN "Location" d ON d.id = p."destinationId" AND d."siteId" = o."siteId"
-        LEFT JOIN LATERAL (
-          SELECT SUM(r.accepted::bigint + r.quarantined) -
-            COALESCE((SELECT SUM(c.accepted::bigint + c.quarantined) FROM "ReceiptCorrectionLine" c JOIN "ReceiptLine" original ON original.id=c."receiptLineId" WHERE original."orderLineId"=p.id),0) AS received
-          FROM "ReceiptLine" r WHERE r."orderLineId"=p.id
-        ) r ON TRUE
+    const [result] = await this.db.query<{
+      items: BalanceRow[];
+      total: number;
+    }>(Prisma.sql`
+      WITH locations AS MATERIALIZED (
+        SELECT l.id, l.name, l."siteId", l."archivedAt" IS NOT NULL OR s."archivedAt" IS NOT NULL AS archived
+        FROM "Location" l JOIN "Site" s ON s.id=l."siteId"
+        WHERE ${permitted} ${locationId ? Prisma.sql`AND l.id=${locationId}::uuid` : Prisma.empty}
+      ), open_lines AS MATERIALIZED (
+        SELECT p.id, p."itemId", p."destinationId" AS "locationId", p.ordered, p.cancelled
+        FROM "PurchaseOrderLine" p JOIN "PurchaseOrder" o ON o.id=p."orderId"
+        JOIN locations l ON l.id=p."destinationId" AND l."siteId"=o."siteId"
         WHERE o.status IN ('ISSUED', 'PARTIALLY_RECEIVED')
-        GROUP BY p."itemId", p."destinationId"
       ), pairs AS (
-        SELECT "itemId", "locationId" FROM "StockBalance"
-        UNION SELECT "itemId", "locationId" FROM "ReorderRule"
-        UNION SELECT "itemId", "locationId" FROM incoming
-      ), visible AS (
-        SELECT p."itemId", p."locationId", i.sku, i.name AS item, i.unit, l.name AS location, l."siteId",
-          COALESCE(b.quantity, 0) AS "onHand", COALESCE(b.quantity, 0) AS available,
-          COALESCE(t.quantity, 0) AS incoming, r.threshold,
-          (i."archivedAt" IS NULL AND l."archivedAt" IS NULL AND s."archivedAt" IS NULL AND r.threshold IS NOT NULL AND COALESCE(b.quantity, 0) <= r.threshold) AS "lowStock",
-          (i."archivedAt" IS NOT NULL OR l."archivedAt" IS NOT NULL OR s."archivedAt" IS NOT NULL) AS archived
-        FROM pairs p JOIN "Item" i ON i.id = p."itemId"
-        JOIN "Location" l ON l.id = p."locationId"
-        JOIN "Site" s ON s.id = l."siteId"
-        LEFT JOIN "StockBalance" b ON b."itemId" = p."itemId" AND b."locationId" = p."locationId"
-        LEFT JOIN "ReorderRule" r ON r."itemId" = p."itemId" AND r."locationId" = p."locationId"
-        LEFT JOIN incoming t ON t."itemId" = p."itemId" AND t."locationId" = p."locationId"
-        WHERE i.tracking = 'CONSUMABLE' AND ${permitted}
-          ${locationId ? Prisma.sql`AND l.id = ${locationId}::uuid` : Prisma.empty}
-          ${search ? Prisma.sql`AND (strpos(lower(i.sku), ${search}) > 0 OR strpos(lower(i.name), ${search}) > 0)` : Prisma.empty}
+        SELECT b."itemId", b."locationId" FROM "StockBalance" b JOIN locations l ON l.id=b."locationId"
+        UNION SELECT r."itemId", r."locationId" FROM "ReorderRule" r JOIN locations l ON l.id=r."locationId"
+        UNION SELECT "itemId", "locationId" FROM open_lines
+      ), items AS MATERIALIZED (
+        SELECT i.id,i.sku,i."archivedAt" FROM "Item" i WHERE i.tracking='CONSUMABLE'
+          ${search ? Prisma.sql`AND (strpos(lower(i.sku), ${search})>0 OR strpos(lower(i.name), ${search})>0)` : Prisma.empty}
+      ), filtered AS MATERIALIZED (
+        SELECT p."itemId", p."locationId", i.sku, l.name AS location
+        FROM pairs p JOIN items i ON i.id=p."itemId" JOIN locations l ON l.id=p."locationId"
+        ${
+          query.lowStock === "true"
+            ? Prisma.sql`
+          JOIN "ReorderRule" r ON r."itemId"=p."itemId" AND r."locationId"=p."locationId"
+          LEFT JOIN "StockBalance" b ON b."itemId"=p."itemId" AND b."locationId"=p."locationId"
+        `
+            : Prisma.empty
+        }
+        WHERE true
+          ${query.lowStock === "true" ? Prisma.sql`AND NOT l.archived AND i."archivedAt" IS NULL AND COALESCE(b.quantity,0)<=r.threshold` : Prisma.empty}
+      ), page_pairs AS (
+        SELECT * FROM filtered ORDER BY sku, location, "locationId" OFFSET ${skip} LIMIT ${take}
+      ), page_rows AS (
+        SELECT p.*,i.name AS item,i.unit,l."siteId",
+          COALESCE(b.quantity,0) AS "onHand", COALESCE(b.quantity,0) AS available,
+          COALESCE(t.quantity,0) AS incoming,r.threshold,
+          (NOT l.archived AND i."archivedAt" IS NULL AND r.threshold IS NOT NULL AND COALESCE(b.quantity,0)<=r.threshold) AS "lowStock",
+          (l.archived OR i."archivedAt" IS NOT NULL) AS archived
+        FROM page_pairs p JOIN "Item" i ON i.id=p."itemId" JOIN locations l ON l.id=p."locationId"
+        LEFT JOIN "StockBalance" b ON b."itemId"=p."itemId" AND b."locationId"=p."locationId"
+        LEFT JOIN "ReorderRule" r ON r."itemId"=p."itemId" AND r."locationId"=p."locationId"
+        LEFT JOIN LATERAL (
+          SELECT sum(GREATEST(o.ordered-o.cancelled-COALESCE(rx.received,0),0))::double precision AS quantity
+          FROM open_lines o LEFT JOIN LATERAL (
+            SELECT sum(x.accepted::bigint+x.quarantined) - COALESCE((
+              SELECT sum(c.accepted::bigint+c.quarantined) FROM "ReceiptCorrectionLine" c
+              JOIN "ReceiptLine" original ON original.id=c."receiptLineId" WHERE original."orderLineId"=o.id
+            ),0) AS received
+            FROM "ReceiptLine" x WHERE x."orderLineId"=o.id
+          ) rx ON true WHERE o."itemId"=p."itemId" AND o."locationId"=p."locationId"
+        ) t ON true
       )
-    `;
-    const filter =
-      query.lowStock === "true" ? Prisma.sql`WHERE "lowStock"` : Prisma.empty;
-    const [result] = await this.db.client.$queryRaw<
-      { items: BalanceRow[]; total: number }[]
-    >`${source}, filtered AS MATERIALIZED (SELECT * FROM visible ${filter}),
-       page_rows AS (SELECT * FROM filtered ORDER BY sku, location, "locationId" OFFSET ${skip} LIMIT ${take})
-       SELECT (SELECT count(*)::int FROM filtered) AS total,
-         COALESCE((SELECT jsonb_agg(p ORDER BY p.sku, p.location, p."locationId") FROM page_rows p), '[]'::jsonb) AS items`;
+      SELECT (SELECT count(*)::int FROM filtered) AS total,
+        COALESCE((SELECT jsonb_agg(p ORDER BY p.sku,p.location,p."locationId") FROM page_rows p),'[]'::jsonb) AS items`);
     return { ...result, page, pageSize };
   }
 

@@ -322,15 +322,16 @@ export class ReportService {
       "procurement",
       filters("procurement", {}),
     );
-    const [{ counts, totals }] = await this.db.client.$queryRaw<
-      { counts: { key: string; count: number }[]; totals: Money[] }[]
-    >`WITH counts AS (${Prisma.join(rows, " UNION ALL ")}),
+    const [{ counts, totals }] = await this.db.query<{
+      counts: { key: string; count: number }[];
+      totals: Money[];
+    }>(Prisma.sql`WITH counts AS (${Prisma.join(rows, " UNION ALL ")}),
       totals AS (
         SELECT currency,kind,sum(amount)::text AS amount,count(amount)::int AS priced
         FROM (${purchases}) p WHERE amount IS NOT NULL GROUP BY currency,kind
       )
       SELECT (SELECT jsonb_agg(counts) FROM counts) AS counts,
-        COALESCE((SELECT jsonb_agg(totals ORDER BY currency,kind) FROM totals), '[]'::jsonb) AS totals`;
+        COALESCE((SELECT jsonb_agg(totals ORDER BY currency,kind) FROM totals), '[]'::jsonb) AS totals`);
     return {
       metrics: entries.map((m) => ({
         ...m,
