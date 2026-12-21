@@ -1,3 +1,4 @@
+import { writeAudit } from "../../database/write-audit";
 import { BadRequestException, ForbiddenException } from "@nestjs/common";
 import { Prisma } from "../../generated/prisma/client";
 import type { RoleCode } from "../../generated/prisma/enums";
@@ -94,7 +95,7 @@ export async function evidence(
   await tx.assetEvent.create({
     data: { assetId: asset.id, actorId: actor.id, type, reason, detail },
   });
-  await tx.auditEvent.create({
+  await writeAudit(tx, {
     data: {
       actorId: actor.id,
       siteId: asset.location.siteId,

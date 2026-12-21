@@ -1,3 +1,4 @@
+import { writeAudit } from "../../database/write-audit";
 import {
   BadRequestException,
   ConflictException,
@@ -189,7 +190,7 @@ export class CatalogService {
             ? await tx.item.update({ where: { id }, data })
             : await tx.item.create({ data });
         }
-        await tx.auditEvent.create({
+        await writeAudit(tx, {
           data: {
             actorId: actor.id,
             entityId: result.id,
@@ -243,7 +244,7 @@ export class CatalogService {
           changed = await tx.item.updateMany({ where, data });
         }
         if (changed.count)
-          await tx.auditEvent.create({
+          await writeAudit(tx, {
             data: {
               actorId: actor.id,
               entityId: id,
@@ -307,7 +308,7 @@ export class CatalogService {
           });
         if (commit) {
           await tx.item.createMany({ data: entries });
-          await tx.auditEvent.create({
+          await writeAudit(tx, {
             data: {
               actorId: actor.id,
               entityType: "Item",

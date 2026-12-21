@@ -1,3 +1,4 @@
+import { writeAudit } from "../../database/write-audit";
 import {
   BadRequestException,
   ConflictException,
@@ -391,7 +392,7 @@ export class PurchaseOrderService {
     ]
       .map((row) => row.map(csvCell).join(","))
       .join("\r\n");
-    await this.database.client.auditEvent.create({
+    await writeAudit(this.database.client, {
       data: {
         actorId: actor.id,
         entityType: "PurchaseOrder",
@@ -537,7 +538,7 @@ export class PurchaseOrderService {
           },
           include: orderDetails,
         });
-        await tx.auditEvent.create({
+        await writeAudit(tx, {
           data: {
             ...scope,
             actorId: actor.id,
@@ -626,7 +627,7 @@ export class PurchaseOrderService {
         },
         include: orderDetails,
       });
-      await tx.auditEvent.create({
+      await writeAudit(tx, {
         data: {
           siteId: order.siteId,
           departmentId: order.departmentId,

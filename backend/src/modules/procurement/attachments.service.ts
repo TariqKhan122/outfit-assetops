@@ -1,3 +1,4 @@
+import { writeAudit } from "../../database/write-audit";
 import { createHash, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { isAbsolute } from "node:path";
@@ -234,7 +235,7 @@ export class AttachmentsService {
           },
           select: safeMeta,
         });
-        await tx.auditEvent.create({
+        await writeAudit(tx, {
           data: {
             siteId: scope.siteId,
             departmentId: scope.departmentId,
@@ -272,7 +273,7 @@ export class AttachmentsService {
             },
           });
           if (updated.count)
-            await tx.auditEvent.create({
+            await writeAudit(tx, {
               data: {
                 siteId: scope.siteId,
                 departmentId: scope.departmentId,
@@ -305,7 +306,7 @@ export class AttachmentsService {
       throw new ConflictException(
         "The document is unavailable pending a clean security scan.",
       );
-    await this.database.client.auditEvent.create({
+    await writeAudit(this.database.client, {
       data: {
         siteId: scope.siteId,
         departmentId: scope.departmentId,

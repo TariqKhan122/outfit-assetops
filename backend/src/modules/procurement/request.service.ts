@@ -1,3 +1,4 @@
+import { writeAudit } from "../../database/write-audit";
 import {
   BadRequestException,
   ConflictException,
@@ -344,7 +345,7 @@ export class PurchaseRequestService {
             },
             include: requestDetails,
           });
-      await tx.auditEvent.create({
+      await writeAudit(tx, {
         data: {
           actorId: actor.id,
           siteId: department.siteId,
@@ -450,7 +451,7 @@ export class PurchaseRequestService {
         },
         include: requestDetails,
       });
-      await tx.auditEvent.create({
+      await writeAudit(tx, {
         data: {
           actorId: actor.id,
           ...scope,

@@ -340,12 +340,13 @@ model Vendor {
 }
 
 model ReorderRule {
-  id         String   @id @default(uuid()) @db.Uuid
-  itemId     String   @db.Uuid
-  locationId String   @db.Uuid
-  threshold  Int
-  item       Item     @relation("ReorderRule_item", fields: [itemId], references: [id], onDelete: Restrict)
-  location   Location @relation("ReorderRule_location", fields: [locationId], references: [id], onDelete: Restrict)
+  lowStockEpisode LowStockEpisode?
+  id              String           @id @default(uuid()) @db.Uuid
+  itemId          String           @db.Uuid
+  locationId      String           @db.Uuid
+  threshold       Int
+  item            Item             @relation("ReorderRule_item", fields: [itemId], references: [id], onDelete: Restrict)
+  location        Location         @relation("ReorderRule_location", fields: [locationId], references: [id], onDelete: Restrict)
 
   @@unique([itemId, locationId])
   @@index([locationId])
@@ -900,37 +901,65 @@ model Approval {
 }
 
 model Notification {
-  id        String    @id @default(uuid()) @db.Uuid
-  userId    String    @db.Uuid
-  dedupeKey String
-  type      String
-  payload   Json
-  createdAt DateTime  @default(now()) @db.Timestamptz(3)
-  readAt    DateTime? @db.Timestamptz(3)
-  user      User      @relation("Notification_user", fields: [userId], references: [id], onDelete: Restrict)
+  siteId       String?   @db.Uuid
+  locationId   String?   @db.Uuid
+  departmentId String?   @db.Uuid
+  audience     String?
+  resourceId   String?   @db.Uuid
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  dedupeKey    String
+  type         String
+  payload      Json
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  readAt       DateTime? @db.Timestamptz(3)
+  user         User      @relation("Notification_user", fields: [userId], references: [id], onDelete: Restrict)
 
   @@unique([userId, dedupeKey])
   @@index([userId, readAt])
+  @@index([userId, createdAt, id])
+}
+
+model ReminderRun {
+  id           String   @id @default(uuid()) @db.Uuid
+  siteId       String   @db.Uuid
+  bucket       DateTime @db.Timestamptz(3)
+  state        String
+  createdCount Int      @default(0)
+  attemptedAt  DateTime @default(now()) @db.Timestamptz(3)
+  errorCode    String?
+
+  @@unique([siteId, bucket])
+  @@index([attemptedAt])
+}
+
+model LowStockEpisode {
+  ruleId String      @id @db.Uuid
+  rule   ReorderRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  cycle  String      @db.Uuid
+  active Boolean
 }
 
 model AuditEvent {
-  id           String      @id @default(uuid()) @db.Uuid
-  actorId      String?     @db.Uuid
-  siteId       String?     @db.Uuid
-  departmentId String?     @db.Uuid
-  action       String
-  entityType   String
-  entityId     String?
-  summary      Json?
-  occurredAt   DateTime    @default(now()) @db.Timestamptz(3)
-  actor        User?       @relation("AuditEvent_actor", fields: [actorId], references: [id], onDelete: Restrict)
-  site         Site?       @relation("AuditEvent_site", fields: [siteId], references: [id], onDelete: Restrict)
-  department   Department? @relation("AuditEvent_department", fields: [departmentId], references: [id], onDelete: Restrict)
+  correlationId String?     @db.Uuid
+  id            String      @id @default(uuid()) @db.Uuid
+  actorId       String?     @db.Uuid
+  siteId        String?     @db.Uuid
+  departmentId  String?     @db.Uuid
+  action        String
+  entityType    String
+  entityId      String?
+  summary       Json?
+  occurredAt    DateTime    @default(now()) @db.Timestamptz(3)
+  actor         User?       @relation("AuditEvent_actor", fields: [actorId], references: [id], onDelete: Restrict)
+  site          Site?       @relation("AuditEvent_site", fields: [siteId], references: [id], onDelete: Restrict)
+  department    Department? @relation("AuditEvent_department", fields: [departmentId], references: [id], onDelete: Restrict)
 
   @@index([siteId, departmentId, occurredAt])
   @@index([entityType, entityId])
   @@index([actorId])
   @@index([departmentId])
+  @@index([correlationId])
 }
 
 model Attachment {

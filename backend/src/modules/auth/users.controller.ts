@@ -1,3 +1,4 @@
+import { writeAudit } from "../../database/write-audit";
 import {
   BadRequestException,
   Body,
@@ -271,7 +272,7 @@ export class UsersController {
         where: { userId: id, revokedAt: null },
         data: { revokedAt: new Date() },
       });
-      await tx.auditEvent.create({
+      await writeAudit(tx, {
         data: {
           actorId: actor.id,
           action: "ACCESS_CHANGED",

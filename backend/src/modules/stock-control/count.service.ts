@@ -1,3 +1,4 @@
+import { writeAudit } from "../../database/write-audit";
 import { randomUUID } from "node:crypto";
 import {
   BadRequestException,
@@ -378,7 +379,7 @@ export class CountService {
             reviewNote,
           },
         });
-        await tx.auditEvent.create({
+        await writeAudit(tx, {
           data: {
             actorId: actor.id,
             siteId: location.siteId,

@@ -1,3 +1,4 @@
+import { writeAudit } from "../../database/write-audit";
 import {
   BadRequestException,
   ConflictException,
@@ -338,7 +339,7 @@ export class RetirementService {
       });
       if (!result.count)
         throw new NotFoundException("Active office not found.");
-      await tx.auditEvent.create({
+      await writeAudit(tx, {
         data: {
           actorId: actor.id,
           siteId,

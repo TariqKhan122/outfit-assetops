@@ -1,3 +1,4 @@
+import { writeAudit } from "../../database/write-audit";
 import { randomUUID } from "node:crypto";
 import {
   BadRequestException,
@@ -266,7 +267,7 @@ export class ReceivingService {
     ]
       .map((line) => line.map(safeCell).join(","))
       .join("\r\n");
-    await this.database.client.auditEvent.create({
+    await writeAudit(this.database.client, {
       data: {
         actorId: actor.id,
         siteId: receipt.order.siteId,
@@ -451,7 +452,7 @@ export class ReceivingService {
           }
         }
         const status = await refreshOrderStatus(tx, orderId);
-        await tx.auditEvent.create({
+        await writeAudit(tx, {
           data: {
             siteId: order.siteId,
             departmentId: order.departmentId,
@@ -689,7 +690,7 @@ export class ReceivingService {
           }
         }
         const status = await refreshOrderStatus(tx, parent.orderId);
-        await tx.auditEvent.create({
+        await writeAudit(tx, {
           data: {
             siteId: parent.order.siteId,
             departmentId: parent.order.departmentId,

@@ -1,3 +1,4 @@
+import { writeAudit } from "../../database/write-audit";
 import { randomUUID } from "node:crypto";
 import {
   BadRequestException,
@@ -281,7 +282,7 @@ export class CustodyService {
         select: { acknowledgedAt: true },
       });
       const scope = scopeOf(assignment);
-      await tx.auditEvent.create({
+      await writeAudit(tx, {
         data: {
           actorId: actor.id,
           siteId: scope.siteId,
@@ -349,15 +350,18 @@ export class CustodyService {
             userId: user.id,
             dedupeKey: `custody-escalation:${id}`,
             type: "CUSTODY_ESCALATION",
+            siteId: scope.siteId,
+            locationId: scope.locationId,
+            departmentId: scope.departmentId,
+            audience: "MANAGER",
+            resourceId: id,
             payload: {
-              assignmentId: id,
-              departmentId: scope.departmentId,
-              reason,
+              report: "custody",
             },
           })),
           skipDuplicates: true,
         });
-      await tx.auditEvent.create({
+      await writeAudit(tx, {
         data: {
           actorId: actor.id,
           siteId: scope.siteId,
@@ -497,7 +501,7 @@ export class CustodyService {
         },
         include: caseDetails,
       });
-      await tx.auditEvent.create({
+      await writeAudit(tx, {
         data: {
           actorId: actor.id,
           siteId: scope.siteId,
@@ -599,7 +603,7 @@ export class CustodyService {
         },
         include: caseDetails,
       });
-      await tx.auditEvent.create({
+      await writeAudit(tx, {
         data: {
           actorId: actor.id,
           siteId: scope.siteId,

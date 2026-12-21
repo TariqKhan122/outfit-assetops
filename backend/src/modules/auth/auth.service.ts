@@ -1,3 +1,4 @@
+import { writeAudit } from "../../database/write-audit";
 import {
   ConflictException,
   ForbiddenException,
@@ -55,7 +56,7 @@ function event(
   entityId?: string,
   actorId?: string,
 ) {
-  return tx.auditEvent.create({
+  return writeAudit(tx, {
     data: { action, entityType: "User", entityId, actorId },
   });
 }

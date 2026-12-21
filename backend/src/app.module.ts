@@ -4,6 +4,11 @@ import { CustodyService } from "./modules/custody/custody.service";
 import { CustodyController } from "./modules/custody/custody.controller";
 import { StockController } from "./modules/stock-control/stock.controller";
 import { MaintenanceController } from "./modules/maintenance/maintenance.controller";
+import { InsightsController } from "./modules/insights/insights.controller";
+import { AuditService } from "./modules/insights/audit.service";
+import { InboxService } from "./modules/insights/inbox.service";
+import { ReportService } from "./modules/insights/report.service";
+import { ReminderService } from "./modules/insights/reminder.service";
 import { MaintenanceService } from "./modules/maintenance/maintenance.service";
 import { RetirementService } from "./modules/maintenance/retirement.service";
 import { TransferService } from "./modules/stock-control/transfer.service";
@@ -39,6 +44,7 @@ import { HealthController } from "./modules/health/health.controller";
     CustodyController,
     StockController,
     MaintenanceController,
+    InsightsController,
     DirectoryController,
   ],
   providers: [
@@ -59,6 +65,10 @@ import { HealthController } from "./modules/health/health.controller";
     CountService,
     MaintenanceService,
     RetirementService,
+    AuditService,
+    InboxService,
+    ReportService,
+    ReminderService,
     LedgerService,
     { provide: APP_GUARD, useClass: AccessGuard },
   ],

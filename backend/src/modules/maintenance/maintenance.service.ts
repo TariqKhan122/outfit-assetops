@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { writeAudit } from "../../database/write-audit";
 import { Database } from "../../database/database";
 import { Prisma } from "../../generated/prisma/client";
 import { AssetCondition, TicketStatus } from "../../generated/prisma/enums";
@@ -196,6 +197,24 @@ export class MaintenanceService {
     if (!csv) return { items, total, page, pageSize };
     if (items.length > 10000)
       throw new BadRequestException("Narrow the report to 10,000 tickets.");
+    await writeAudit(this.db.client, {
+      data: {
+        actorId: actor.id,
+        action: "REPORT_EXPORTED",
+        entityType: "Report",
+        summary: {
+          report: "maintenance",
+          status: status ?? null,
+          priority: priority ?? null,
+          locationId,
+          categoryId,
+          departmentId,
+          from: from?.toISOString().slice(0, 10) ?? null,
+          to: through?.toISOString().slice(0, 10) ?? null,
+          overdue: query.overdue === "true",
+        },
+      },
+    });
     return [
       "id,asset,status,priority,reported_utc,scheduled_utc,vendor,age_days,overdue",
       ...items.map((t) =>

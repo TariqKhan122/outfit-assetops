@@ -1,3 +1,4 @@
+import { writeAudit } from "../../database/write-audit";
 import {
   BadRequestException,
   ConflictException,
@@ -124,6 +125,24 @@ export class LedgerService {
       throw new BadRequestException(
         "Narrow the export to at most 10,000 movements.",
       );
+    await writeAudit(db, {
+      data: {
+        actorId: actor.id,
+        action: "REPORT_EXPORTED",
+        entityType: "Report",
+        summary: {
+          report: "movements",
+          itemId: item,
+          locationId: location,
+          actorId,
+          status: kind ?? null,
+          from: from?.toISOString().slice(0, 10) ?? null,
+          to: to?.toISOString().slice(0, 10) ?? null,
+          filteredActorName: !!actorName,
+          filteredReference: !!reference,
+        },
+      },
+    });
     const rows = items.map((m) =>
       [
         m.id,
@@ -258,7 +277,7 @@ export class LedgerService {
           reference: original.reference,
         },
       });
-      await tx.auditEvent.create({
+      await writeAudit(tx, {
         data: {
           actorId: actor.id,
           siteId: location.siteId,

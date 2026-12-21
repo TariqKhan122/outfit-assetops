@@ -7,6 +7,7 @@ import helmet from "helmet";
 import { AppModule } from "./app.module";
 import { readApplicationEnvironment } from "./config/application";
 import { HttpErrors } from "./config/http-errors";
+import { requestContext } from "./config/request-context";
 
 interface HeaderResponse {
   setHeader(name: string, value: string): void;
@@ -21,9 +22,10 @@ export async function createApp(logger: false | undefined = undefined) {
   });
   app.use(helmet());
   app.use((_request: unknown, response: HeaderResponse, next: () => void) => {
-    response.setHeader("X-Request-Id", randomUUID());
+    const requestId = randomUUID();
+    response.setHeader("X-Request-Id", requestId);
     response.setHeader("Cache-Control", "no-store");
-    next();
+    requestContext.run(requestId, next);
   });
   app.useBodyParser("json", { limit: "256kb" });
   app.getHttpAdapter().getInstance().disable("x-powered-by");

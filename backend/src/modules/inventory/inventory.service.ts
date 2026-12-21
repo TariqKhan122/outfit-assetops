@@ -1,3 +1,4 @@
+import { writeAudit } from "../../database/write-audit";
 import {
   BadRequestException,
   Injectable,
@@ -435,7 +436,7 @@ export class InventoryService {
             update: { threshold },
             create: { itemId, locationId, threshold },
           });
-        await tx.auditEvent.create({
+        await writeAudit(tx, {
           data: {
             actorId: actor.id,
             siteId: location.siteId,

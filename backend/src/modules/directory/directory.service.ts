@@ -1,3 +1,4 @@
+import { writeAudit } from "../../database/write-audit";
 import { inventoryWrite } from "../inventory/catalog-policy";
 import {
   BadRequestException,
@@ -191,7 +192,7 @@ export class DirectoryService {
           }
         }
         const result = await this.write(tx, kind, body, id, current);
-        await tx.auditEvent.create({
+        await writeAudit(tx, {
           data: {
             actorId: actor.id,
             action: id ? "DIRECTORY_UPDATED" : "DIRECTORY_CREATED",
@@ -363,7 +364,7 @@ export class DirectoryService {
             await tx.employee.update({ where, data });
             break;
         }
-        await tx.auditEvent.create({
+        await writeAudit(tx, {
           data: {
             actorId: actor.id,
             action: "DIRECTORY_ARCHIVED",
@@ -457,7 +458,7 @@ export class DirectoryService {
           });
         if (commit) {
           await tx.employee.createMany({ data: entries });
-          await tx.auditEvent.create({
+          await writeAudit(tx, {
             data: {
               actorId: actor.id,
               action: "DIRECTORY_IMPORTED",
