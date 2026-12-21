@@ -57,10 +57,15 @@ jobs:
           npm run check
         env:
           DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
-      - run: npm --prefix backend run test:integration
-      - run: npm --prefix backend run test:catalog
-      - run: npm --prefix backend run test:procurement
-      - run: npm --prefix backend run test:custody
+      - name: Verify identity, catalog, procurement, and custody in isolated databases
+        run: |
+          for suite in integration catalog procurement custody; do
+            database="outfit_${suite}_test"
+            docker exec "${{ job.services.postgres.id }}" createdb -U outfit_test "$database"
+            export TEST_DATABASE_URL="postgresql://outfit_test:outfit_test@127.0.0.1:5432/$database"
+            DATABASE_URL="$TEST_DATABASE_URL" npm --prefix backend run db:migrate
+            npm --prefix backend run "test:$suite"
+          done
       - name: Verify stock control with independent PostgreSQL fixtures
         env:
           TEST_DATABASE_URL: postgresql://outfit_test:outfit_test@127.0.0.1:5432/outfit_stock_test
