@@ -2,6 +2,8 @@ import Link from "next/link";
 import { readIdentity } from "../../../features/identity/session";
 import { InsightsWorkspace } from "../../../features/insights/workspace";
 
+export const metadata = { title: "Insights" };
+
 export default async function Page({
   searchParams,
 }: {
@@ -11,7 +13,11 @@ export default async function Page({
   if (!user) return null;
   const query = await searchParams;
   return (
-    <main className="inventory-shell insights-shell">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="inventory-shell insights-shell"
+    >
       <header className="inventory-header">
         <Link className="inventory-home" href="/workspace">
           Outfit AssetOps

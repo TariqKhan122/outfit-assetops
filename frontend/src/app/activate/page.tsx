@@ -2,6 +2,8 @@ import Link from "next/link";
 import { AccountShell } from "../../features/identity/account-shell";
 import { SessionForm } from "../../features/identity/session-form";
 
+export const metadata = { title: "Activate account" };
+
 export default function Activate() {
   return (
     <AccountShell title="Set your password">

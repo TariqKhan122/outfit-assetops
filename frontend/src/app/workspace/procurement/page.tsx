@@ -2,11 +2,17 @@ import Link from "next/link";
 import { ProcurementWorkspace } from "../../../features/procurement/procurement-workspace";
 import { readIdentity } from "../../../features/identity/session";
 
+export const metadata = { title: "Procurement and receiving" };
+
 export default async function ProcurementPage() {
   const user = await readIdentity();
   if (!user) return null;
   return (
-    <main className="inventory-shell procurement-shell">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="inventory-shell procurement-shell"
+    >
       <header className="inventory-header">
         <Link href="/workspace" className="inventory-home">
           Outfit AssetOps

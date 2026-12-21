@@ -5,6 +5,8 @@ import { SessionForm, SignOut } from "../../features/identity/session-form";
 import { readIdentity } from "../../features/identity/session";
 import { DirectoryView } from "../../features/directory/directory-view";
 
+export const metadata = { title: "Workspace" };
+
 export default async function Workspace() {
   const user = await readIdentity();
   if (!user) return null;

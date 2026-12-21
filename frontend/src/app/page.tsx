@@ -33,7 +33,7 @@ export default async function Home() {
   const reachable = await isApiReachable();
 
   return (
-    <main className="shell">
+    <main id="main-content" tabIndex={-1} className="shell">
       <header className="identity">
         <span className="identity-mark" aria-hidden="true">
           <span />

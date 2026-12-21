@@ -9,7 +9,7 @@ export function AccountShell({
   children: ReactNode;
 }) {
   return (
-    <main className="shell account-shell">
+    <main id="main-content" tabIndex={-1} className="shell account-shell">
       <header className="identity">
         <Link href="/">Outfit AssetOps</Link>
       </header>
