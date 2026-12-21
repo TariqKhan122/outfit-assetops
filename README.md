@@ -67,6 +67,12 @@ Open Stock control from the workspace. The fictional inventory officer can move 
 
 See the [stock control API](docs/api/phase-06.md), [posting and reconciliation design](docs/architecture/stock-control.md), and [verification record](docs/qa/phase-06.md). After migration and build, run `npm --prefix backend run test:stock` against a dedicated TEST_DATABASE_URL.
 
+## Maintenance and asset lifecycle
+
+Open Maintenance and lifecycle from the workspace. In the fictional demo, Noor Gill can report a fault on equipment in her custody, Asad Saleem can manage repair and release, and Mira Siddiqui can review retirement. Administration controls whether an office requires IT clearance before retirement approval.
+
+See the [maintenance API](docs/api/phase-07.md), [lifecycle design](docs/architecture/maintenance.md), and [verification record](docs/qa/phase-07.md). After migration and build, run `npm --prefix backend run test:maintenance` against a dedicated TEST_DATABASE_URL.
+
 ## Checks
 
 See the [Phase 02 verification record](docs/qa/phase-02.md) for results and pending hosted checks.

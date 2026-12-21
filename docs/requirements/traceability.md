@@ -94,3 +94,7 @@ FR-I01?I08, SUP-01, SUP-02, CO-01, the issuance and return portions of FR-S01/FR
 ## Phase 06 evidence
 
 FR-S02 through FR-S05, FR-S07, and the transfer and adjustment portions of FR-S08 are covered by T07 and AC-08 in the [Phase 06 verification record](../qa/phase-06.md).
+
+## Phase 07 evidence
+
+FR-M01 through FR-M06 and configurable CO-02 are covered by T08 and AC-09 in the [Phase 07 verification record](../qa/phase-07.md). FR-M07 cadence remains a stakeholder decision.

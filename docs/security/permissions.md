@@ -71,3 +71,19 @@ A department-scoped asset reader may read a record only when current custody bel
 | Read counts, ledger and reconciliation or export CSV | Location-scoped inventory, manager, auditor, IT or procurement grant, or global administrator. |
 
 The API applies scope before returns, totals or export. Department-only grants do not confer shared stock access.
+
+
+## Phase 07 maintenance and retirement permissions
+
+| Operation | Access |
+|---|---|
+| Report a fault | Employee holding the equipment, or inventory or IT in asset scope. |
+| Read ticket and photo history | Reporter sees only their own fault evidence. Inventory, managers, IT, auditors and global administrators can view permitted staff evidence. |
+| Triage, manage, inspect and release | IT grant covering the asset. The selected technician must also be active and in scope. |
+| Propose retirement | Inventory or IT grant covering the asset. |
+| Record clearance | IT grant covering the asset. |
+| Approve or reject retirement | Scoped manager independent of the request author. Active custody requires an explicit exception tied to that assignment. |
+| Read retirement, warranty, service alerts or export maintenance reports | Scoped inventory, manager, IT and auditor grants or global administrator. |
+| Set site clearance policy | Global administrator. |
+
+Scope evaluates site, location and active custody department together. Fault photos are returned as downloads through an authenticated route.

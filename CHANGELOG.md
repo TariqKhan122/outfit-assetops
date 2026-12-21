@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add fault reporting, repair planning, service history, inspected release, and scoped warranty, service and overdue reporting.
+- Add independently approved retirement and write-off, with audited custody exceptions and configurable IT clearance.
+
 - Add atomic consumable and serialized location transfers with scoped history and linked reversals.
 - Add physical counts, independent variance approval, version-checked adjustments, and ledger reconciliation with CSV export.
 

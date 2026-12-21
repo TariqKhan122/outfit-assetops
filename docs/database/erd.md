@@ -311,3 +311,19 @@ erDiagram
   CountLine ||--o| Adjustment : authorizes
   StockMovement |o--o| Adjustment : posts
 ```
+
+## Phase 07 maintenance and retirement
+
+```mermaid
+erDiagram
+  Asset ||--o{ MaintenanceTicket : has
+  MaintenanceTicket ||--o{ ServiceEvent : records
+  User ||--o{ ServiceEvent : writes
+  Asset ||--o{ RetirementRequest : disposition
+  Assignment |o--o{ RetirementRequest : custodyException
+  User ||--o{ RetirementRequest : requests
+  User |o--o{ RetirementRequest : reviews
+  User |o--o{ RetirementRequest : clears
+```
+
+The [migration](../../backend/prisma/migrations/20261220000800_maintenance/migration.sql) adds retirement and clearance evidence, ticket inspection metadata, and private fault photos. Partial unique indexes prevent duplicate active repairs and pending retirement requests. A trigger protects the terminal retired state.
