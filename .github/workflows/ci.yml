@@ -68,3 +68,10 @@ jobs:
           docker exec ${{ job.services.postgres.id }} createdb -U outfit_test outfit_stock_test
           DATABASE_URL="$TEST_DATABASE_URL" npm --prefix backend run db:migrate
           npm --prefix backend run test:stock
+      - name: Verify maintenance and retirement with independent PostgreSQL fixtures
+        env:
+          TEST_DATABASE_URL: postgresql://outfit_test:outfit_test@127.0.0.1:5432/outfit_maintenance_test
+        run: |
+          docker exec ${{ job.services.postgres.id }} createdb -U outfit_test outfit_maintenance_test
+          DATABASE_URL="$TEST_DATABASE_URL" npm --prefix backend run db:migrate
+          npm --prefix backend run test:maintenance

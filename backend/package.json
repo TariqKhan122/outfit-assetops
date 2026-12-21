@@ -42,7 +42,8 @@
     "test:catalog": "node --test dist/test/catalog.integration.js",
     "test:procurement": "node --test dist/test/procurement.integration.js",
     "test:custody": "node --test dist/test/custody.integration.js",
-    "test:stock": "node --test dist/test/stock.integration.js"
+    "test:stock": "node --test dist/test/stock.integration.js",
+    "test:maintenance": "node --test dist/test/maintenance.integration.js"
   },
   "overrides": {
     "@prisma/config": {

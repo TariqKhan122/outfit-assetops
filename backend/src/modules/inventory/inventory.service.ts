@@ -274,17 +274,17 @@ export class InventoryService {
         FROM "Assignment" c LEFT JOIN "ReturnInspection" ri ON ri."assignmentId" = c.id
         WHERE ${staff} AND c."assetId" = ${id}::uuid AND c."closedAt" IS NOT NULL
           AND NOT EXISTS (SELECT 1 FROM "AssetEvent" e WHERE e."assetId" = c."assetId"
-            AND e.type IN ('RETURNED', 'CUSTODY_CLOSED') AND e.detail->>'assignmentId' = c.id::text)
+            AND e.type IN ('RETURNED', 'CUSTODY_CLOSED', 'ASSET_RETIRED') AND e.detail->>'assignmentId' = c.id::text)
         UNION ALL
         SELECT t.id::text || ':maintenance', 'MAINTENANCE_OPENED', t."openedAt", t."openedById", NULL::text
         FROM "MaintenanceTicket" t WHERE ${staff} AND t."assetId" = ${id}::uuid
           AND NOT EXISTS (SELECT 1 FROM "AssetEvent" e WHERE e."assetId" = t."assetId"
-            AND e.type = 'MAINTENANCE_OPENED' AND e.detail->>'ticketId' = t.id::text)
+            AND e.type IN ('MAINTENANCE_OPENED', 'MAINTENANCE_FAULT_REPORTED') AND e.detail->>'ticketId' = t.id::text)
         UNION ALL
         SELECT t.id::text || ':maintenance-closed', 'MAINTENANCE_CLOSED', t."closedAt", t."assigneeId", NULL::text
         FROM "MaintenanceTicket" t WHERE ${staff} AND t."assetId" = ${id}::uuid AND t."closedAt" IS NOT NULL
           AND NOT EXISTS (SELECT 1 FROM "AssetEvent" e WHERE e."assetId" = t."assetId"
-            AND e.type = 'MAINTENANCE_CLOSED' AND e.detail->>'ticketId' = t.id::text)
+            AND e.type IN ('MAINTENANCE_CLOSED', 'MAINTENANCE_CANCELLED') AND e.detail->>'ticketId' = t.id::text)
       )
     `;
     type TimelineRow = {

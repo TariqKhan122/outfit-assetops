@@ -107,18 +107,19 @@ enum AttachmentStatus {
 }
 
 model Site {
-  id                  String          @id @default(uuid()) @db.Uuid
-  code                String          @unique
-  name                String
-  timeZone            String          @default("Asia/Karachi")
-  currency            String          @default("PKR") @db.Char(3)
-  archivedAt          DateTime?       @db.Timestamptz(3)
-  locationBySite      Location[]      @relation("Location_site")
-  departmentBySite    Department[]    @relation("Department_site")
-  employeeBySite      Employee[]      @relation("Employee_site")
-  roleGrantBySite     RoleGrant[]     @relation("RoleGrant_site")
-  purchaseOrderBySite PurchaseOrder[] @relation("PurchaseOrder_site")
-  auditEventBySite    AuditEvent[]    @relation("AuditEvent_site")
+  retirementClearanceRequired Boolean         @default(false)
+  id                          String          @id @default(uuid()) @db.Uuid
+  code                        String          @unique
+  name                        String
+  timeZone                    String          @default("Asia/Karachi")
+  currency                    String          @default("PKR") @db.Char(3)
+  archivedAt                  DateTime?       @db.Timestamptz(3)
+  locationBySite              Location[]      @relation("Location_site")
+  departmentBySite            Department[]    @relation("Department_site")
+  employeeBySite              Employee[]      @relation("Employee_site")
+  roleGrantBySite             RoleGrant[]     @relation("RoleGrant_site")
+  purchaseOrderBySite         PurchaseOrder[] @relation("PurchaseOrder_site")
+  auditEventBySite            AuditEvent[]    @relation("AuditEvent_site")
 }
 
 model Location {
@@ -200,6 +201,9 @@ model Role {
 }
 
 model User {
+  retirementRequests          RetirementRequest[] @relation("RetirementRequester")
+  retirementReviews           RetirementRequest[] @relation("RetirementReviewer")
+  retirementClearances        RetirementRequest[] @relation("RetirementClearance")
   id                          String              @id @default(uuid()) @db.Uuid
   email                       String              @unique
   passwordHash                String?
@@ -519,6 +523,7 @@ model ReceiptLine {
 }
 
 model Asset {
+  retirementRequests       RetirementRequest[]
   id                       String              @id @default(uuid()) @db.Uuid
   itemId                   String              @db.Uuid
   locationId               String              @db.Uuid
@@ -650,26 +655,27 @@ model StockMovement {
 }
 
 model Assignment {
-  id                           String            @id @default(uuid()) @db.Uuid
-  assetId                      String            @db.Uuid
-  employeeId                   String            @db.Uuid
-  issuerId                     String            @db.Uuid
+  retirementRequests           RetirementRequest[]
+  id                           String              @id @default(uuid()) @db.Uuid
+  assetId                      String              @db.Uuid
+  employeeId                   String              @db.Uuid
+  issuerId                     String              @db.Uuid
   conditionAtIssue             AssetCondition
-  issuedAt                     DateTime          @default(now()) @db.Timestamptz(3)
-  acknowledgedAt               DateTime?         @db.Timestamptz(3)
-  dueAt                        DateTime?         @db.Timestamptz(3)
-  closedAt                     DateTime?         @db.Timestamptz(3)
-  asset                        Asset             @relation("Assignment_asset", fields: [assetId], references: [id], onDelete: Restrict)
-  employee                     Employee          @relation("Assignment_employee", fields: [employeeId], references: [id], onDelete: Restrict)
-  issuer                       User              @relation("Assignment_issuer", fields: [issuerId], references: [id], onDelete: Restrict)
-  returnInspectionByAssignment ReturnInspection? @relation("ReturnInspection_assignment")
-  fulfillmentByAssignment      Fulfillment?      @relation("Fulfillment_assignment")
-  issueLocationId              String?           @db.Uuid
-  issueDepartmentId            String?           @db.Uuid
-  escalatedAt                  DateTime?         @db.Timestamptz(3)
+  issuedAt                     DateTime            @default(now()) @db.Timestamptz(3)
+  acknowledgedAt               DateTime?           @db.Timestamptz(3)
+  dueAt                        DateTime?           @db.Timestamptz(3)
+  closedAt                     DateTime?           @db.Timestamptz(3)
+  asset                        Asset               @relation("Assignment_asset", fields: [assetId], references: [id], onDelete: Restrict)
+  employee                     Employee            @relation("Assignment_employee", fields: [employeeId], references: [id], onDelete: Restrict)
+  issuer                       User                @relation("Assignment_issuer", fields: [issuerId], references: [id], onDelete: Restrict)
+  returnInspectionByAssignment ReturnInspection?   @relation("ReturnInspection_assignment")
+  fulfillmentByAssignment      Fulfillment?        @relation("Fulfillment_assignment")
+  issueLocationId              String?             @db.Uuid
+  issueDepartmentId            String?             @db.Uuid
+  escalatedAt                  DateTime?           @db.Timestamptz(3)
   closeReason                  String?
-  issueLocation                Location?         @relation("Assignment_issueLocation", fields: [issueLocationId], references: [id], onDelete: Restrict)
-  issueDepartment              Department?       @relation("Assignment_issueDepartment", fields: [issueDepartmentId], references: [id], onDelete: Restrict)
+  issueLocation                Location?           @relation("Assignment_issueLocation", fields: [issueLocationId], references: [id], onDelete: Restrict)
+  issueDepartment              Department?         @relation("Assignment_issueDepartment", fields: [issueDepartmentId], references: [id], onDelete: Restrict)
   cases                        CustodyCase[]
 
   @@index([employeeId, closedAt])
@@ -789,22 +795,27 @@ model Adjustment {
 }
 
 model MaintenanceTicket {
-  id                   String         @id @default(uuid()) @db.Uuid
-  assetId              String         @db.Uuid
-  openedById           String         @db.Uuid
-  assigneeId           String?        @db.Uuid
-  vendorId             String?        @db.Uuid
-  status               TicketStatus   @default(OPEN)
+  category             String          @default("GENERAL")
+  previousState        AssetState?
+  serviceDate          DateTime?       @db.Date
+  resolutionCondition  AssetCondition?
+  releaseState         AssetState?
+  id                   String          @id @default(uuid()) @db.Uuid
+  assetId              String          @db.Uuid
+  openedById           String          @db.Uuid
+  assigneeId           String?         @db.Uuid
+  vendorId             String?         @db.Uuid
+  status               TicketStatus    @default(OPEN)
   summary              String
   priority             String?
-  scheduledAt          DateTime?      @db.Timestamptz(3)
-  openedAt             DateTime       @default(now()) @db.Timestamptz(3)
-  closedAt             DateTime?      @db.Timestamptz(3)
-  asset                Asset          @relation("MaintenanceTicket_asset", fields: [assetId], references: [id], onDelete: Restrict)
-  openedBy             User           @relation("MaintenanceTicket_openedBy", fields: [openedById], references: [id], onDelete: Restrict)
-  assignee             User?          @relation("MaintenanceTicket_assignee", fields: [assigneeId], references: [id], onDelete: Restrict)
-  vendor               Vendor?        @relation("MaintenanceTicket_vendor", fields: [vendorId], references: [id], onDelete: Restrict)
-  serviceEventByTicket ServiceEvent[] @relation("ServiceEvent_ticket")
+  scheduledAt          DateTime?       @db.Timestamptz(3)
+  openedAt             DateTime        @default(now()) @db.Timestamptz(3)
+  closedAt             DateTime?       @db.Timestamptz(3)
+  asset                Asset           @relation("MaintenanceTicket_asset", fields: [assetId], references: [id], onDelete: Restrict)
+  openedBy             User            @relation("MaintenanceTicket_openedBy", fields: [openedById], references: [id], onDelete: Restrict)
+  assignee             User?           @relation("MaintenanceTicket_assignee", fields: [assigneeId], references: [id], onDelete: Restrict)
+  vendor               Vendor?         @relation("MaintenanceTicket_vendor", fields: [vendorId], references: [id], onDelete: Restrict)
+  serviceEventByTicket ServiceEvent[]  @relation("ServiceEvent_ticket")
 
   @@index([assetId, status])
   @@index([assigneeId])
@@ -813,6 +824,9 @@ model MaintenanceTicket {
 }
 
 model ServiceEvent {
+  kind       String            @default("NOTE")
+  photo      Bytes?
+  photoType  String?
   id         String            @id @default(uuid()) @db.Uuid
   ticketId   String            @db.Uuid
   actorId    String            @db.Uuid
@@ -825,6 +839,35 @@ model ServiceEvent {
 
   @@index([actorId])
   @@index([ticketId])
+}
+
+model RetirementRequest {
+  custodyAssignmentId String?     @db.Uuid
+  custodyAssignment   Assignment? @relation(fields: [custodyAssignmentId], references: [id], onDelete: Restrict)
+  id                  String      @id @default(uuid()) @db.Uuid
+  assetId             String      @db.Uuid
+  asset               Asset       @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  requesterId         String      @db.Uuid
+  requester           User        @relation("RetirementRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  reviewerId          String?     @db.Uuid
+  reviewer            User?       @relation("RetirementReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
+  clearedById         String?     @db.Uuid
+  clearedBy           User?       @relation("RetirementClearance", fields: [clearedById], references: [id], onDelete: Restrict)
+  status              String      @default("PENDING")
+  category            String
+  reason              String
+  disposition         String
+  custodyException    String?
+  clearanceReference  String?
+  clearedAt           DateTime?   @db.Timestamptz(3)
+  reviewedAt          DateTime?   @db.Timestamptz(3)
+  reviewReason        String?
+  createdAt           DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@index([assetId, status])
+  @@index([requesterId])
+  @@index([reviewerId])
+  @@index([clearedById])
 }
 
 model Approval {

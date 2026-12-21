@@ -622,6 +622,7 @@ export class CustodyService {
     body: Record<string, unknown>,
     resolution: string,
   ) {
+    await tx.$queryRaw`SELECT id FROM "Asset" WHERE id = ${assignment.assetId}::uuid FOR UPDATE`;
     await lockAssignment(tx, assignment.id);
     const current = await tx.assignment.findUniqueOrThrow({
       where: { id: assignment.id },
@@ -668,9 +669,26 @@ export class CustodyService {
       throw new BadRequestException(
         "A damage exception requires a damaged or unserviceable condition.",
       );
-    const state = isLost ? "LOST" : damaged ? "QUARANTINED" : "IN_STOCK";
+    const liveAsset = await tx.asset.findUniqueOrThrow({
+      where: { id: assignment.assetId },
+      select: { state: true },
+    });
+    if (isLost && liveAsset.state === "IN_MAINTENANCE")
+      throw new ConflictException(
+        "Cancel active maintenance before resolving a loss.",
+      );
+    const state = isLost
+      ? "LOST"
+      : liveAsset.state === "IN_MAINTENANCE"
+        ? "IN_MAINTENANCE"
+        : damaged
+          ? "QUARANTINED"
+          : "IN_STOCK";
     const changed = await tx.asset.updateMany({
-      where: { id: assignment.assetId, state: "ASSIGNED" },
+      where: {
+        id: assignment.assetId,
+        state: { in: ["ASSIGNED", "IN_MAINTENANCE", "QUARANTINED"] },
+      },
       data: { state, condition, locationId },
     });
     if (!changed.count)

@@ -3,6 +3,9 @@ import { EmployeeRequestService } from "./modules/custody/employee-request.servi
 import { CustodyService } from "./modules/custody/custody.service";
 import { CustodyController } from "./modules/custody/custody.controller";
 import { StockController } from "./modules/stock-control/stock.controller";
+import { MaintenanceController } from "./modules/maintenance/maintenance.controller";
+import { MaintenanceService } from "./modules/maintenance/maintenance.service";
+import { RetirementService } from "./modules/maintenance/retirement.service";
 import { TransferService } from "./modules/stock-control/transfer.service";
 import { CountService } from "./modules/stock-control/count.service";
 import { LedgerService } from "./modules/stock-control/ledger.service";
@@ -35,6 +38,7 @@ import { HealthController } from "./modules/health/health.controller";
     ProcurementController,
     CustodyController,
     StockController,
+    MaintenanceController,
     DirectoryController,
   ],
   providers: [
@@ -53,6 +57,8 @@ import { HealthController } from "./modules/health/health.controller";
     FulfillmentService,
     TransferService,
     CountService,
+    MaintenanceService,
+    RetirementService,
     LedgerService,
     { provide: APP_GUARD, useClass: AccessGuard },
   ],
