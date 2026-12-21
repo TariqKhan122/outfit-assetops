@@ -14,4 +14,4 @@ Branch `feat/phase-07-maintenance` is based on Phase 06 commit `795899e2a621f679
 | Migration | All eight migrations applied on fresh PostgreSQL 19 databases. Phase 07 upgraded the populated Phase 06 fixture database with no Prisma schema drift. |
 | Quality | Four maintenance integration tests, backend compilation, the frontend production build, lint, and formatting passed. |
 
-T08 and AC-09 are the Phase 07 gates. Hosted PostgreSQL 17 verification is configured in GitHub Actions. Preventive maintenance cadence and retention are pending stakeholder confirmation; scheduled notification delivery belongs to Phase 08.
+T08 and AC-09 are the Phase 07 gates. [Hosted CI passed on PostgreSQL 17](https://github.com/TariqKhan122/outfit-assetops/actions/runs/50745389205) at commit `d54bc153a7a10e7eb1864ee52b30cf10d77703b6`. Preventive maintenance cadence and retention remain pending stakeholder confirmation.

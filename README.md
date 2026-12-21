@@ -73,6 +73,12 @@ Open Maintenance and lifecycle from the workspace. In the fictional demo, Noor G
 
 See the [maintenance API](docs/api/phase-07.md), [lifecycle design](docs/architecture/maintenance.md), and [verification record](docs/qa/phase-07.md). After migration and build, run `npm --prefix backend run test:maintenance` against a dedicated TEST_DATABASE_URL.
 
+## Insights, reminders, and audit
+
+Open Insights and reports for dashboard drill-downs and filterable CSV reports. Open Notifications for your inbox. Authorized auditors can search redacted audit evidence, and global administrators can inspect reminder run status.
+
+The API process checks for reminder work every minute. Defaults evaluate stock every 15 minutes, start daily office-local reminders at 09:00, and look seven days ahead for scheduled service. Set the reminder variables in `backend/.env.example` for the pilot environment. See the [API contract](docs/api/phase-08.md), [analytics and scheduler design](docs/architecture/insights.md), and [verification record](docs/qa/phase-08.md).
+
 ## Checks
 
 See the [Phase 02 verification record](docs/qa/phase-02.md) for results and pending hosted checks.

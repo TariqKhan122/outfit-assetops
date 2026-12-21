@@ -87,3 +87,17 @@ The API applies scope before returns, totals or export. Department-only grants d
 | Set site clearance policy | Global administrator. |
 
 Scope evaluates site, location and active custody department together. Fault photos are returned as downloads through an authenticated route.
+
+
+## Phase 08 analytics, notifications, and audit permissions
+
+| Surface | Permission |
+|---|---|
+| Dashboard, reports, facets, CSV | The relevant report role and scope apply before aggregation and export. Employees see their own active inventory custody and custody history. Department-only grants do not authorize shared stock movement or variance reports. |
+| Purchase amounts | A grant that covers the order outside location-only receiving scope. |
+| Pending approvals | Scoped managers see decisions they can independently review. Global administrators may inspect operational counts. |
+| Inbox and read updates | Current recipient plus the corresponding current audience grant. A notification cannot mutate another recipient's read state. |
+| Audit list and CSV | Global administrators or auditors within their grant. Location-scoped auditors see only events with explicit matching location evidence. Unscoped security events require global administration. |
+| Reminder run status | Global administrators. |
+
+Dates on operational reports use the office timezone. Audit dates and CSV timestamps use UTC. Audit projection keeps structured change evidence and omits raw reason text and credentials.

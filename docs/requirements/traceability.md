@@ -98,3 +98,7 @@ FR-S02 through FR-S05, FR-S07, and the transfer and adjustment portions of FR-S0
 ## Phase 07 evidence
 
 FR-M01 through FR-M06 and configurable CO-02 are covered by T08 and AC-09 in the [Phase 07 verification record](../qa/phase-07.md). FR-M07 cadence remains a stakeholder decision.
+
+## Phase 08 evidence
+
+FR-R01 through FR-R04, FR-N01/FR-N02 and FR-U01/FR-U02 are verified through T09 and AC-10 in the [Phase 08 verification record](../qa/phase-08.md).

@@ -327,3 +327,17 @@ erDiagram
 ```
 
 The [migration](../../backend/prisma/migrations/20261220000800_maintenance/migration.sql) adds retirement and clearance evidence, ticket inspection metadata, and private fault photos. Partial unique indexes prevent duplicate active repairs and pending retirement requests. A trigger protects the terminal retired state.
+
+
+## Phase 08 reporting and reminder evidence
+
+```mermaid
+erDiagram
+  User ||--o{ Notification : recipient
+  ReorderRule ||--o| LowStockEpisode : tracks
+  User |o--o{ AuditEvent : actor
+  Site |o--o{ AuditEvent : office
+  Department |o--o{ AuditEvent : department
+```
+
+Notification scope snapshots contain an office, optional location and department, audience role and resource ID. Reminder runs record a unique office and time bucket, state, attempted time, created count, and safe failure code. Audit events retain append-only history and add an indexed request correlation ID. [Migration](../../backend/prisma/migrations/20261221000900_insights/migration.sql)

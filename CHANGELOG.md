@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add scoped dashboard drill-downs, filtered operational reports, currency-separated purchase totals, and audited CSV exports.
+- Add a private reminder inbox, run health history, and correlation-linked redacted audit history.
+
 - Add fault reporting, repair planning, service history, inspected release, and scoped warranty, service and overdue reporting.
 - Add independently approved retirement and write-off, with audited custody exceptions and configurable IT clearance.
 
