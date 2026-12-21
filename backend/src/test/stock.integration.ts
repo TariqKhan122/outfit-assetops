@@ -301,6 +301,42 @@ async function count(
   return id as string;
 }
 
+test("requires a recount when new serialized equipment enters the counted scope", async () => {
+  const id = await count(serializedId, 1, "", "GOOD");
+  const arriving = await db.asset.create({
+    data: {
+      itemId: serializedId,
+      locationId: destinationId,
+      tag: `ARRIVAL-${code}`,
+      state: "IN_STOCK",
+      condition: "GOOD",
+    },
+  });
+  await call("transfers", issuer, 201, {
+    assetId: arriving.id,
+    sourceId: destinationId,
+    destinationId: sourceId,
+    reason: "Arrival after the physical snapshot",
+    operationKey: randomUUID(),
+  });
+  const review = await call(`counts/${id}/actions`, manager, 201, {
+    action: "approve",
+    reason: "Check the newly arrived equipment",
+  });
+  assert.equal(review.status, "RECOUNT_REQUIRED");
+  assert.equal(
+    await db.adjustment.count({ where: { countLine: { countId: id } } }),
+    0,
+  );
+  await call("transfers", issuer, 201, {
+    assetId: arriving.id,
+    sourceId,
+    destinationId,
+    reason: "Restore the test location",
+    operationKey: randomUUID(),
+  });
+});
+
 test("requires recount after intervening posting and applies each independently approved adjustment once", async () => {
   const stale = await count(itemId, 5, "Found five during physical count");
   await call("transfers", issuer, 201, transfer(1));

@@ -36,6 +36,41 @@ const include = {
 } satisfies Prisma.StockCountInclude;
 type Line = Prisma.CountLineGetPayload<Record<string, never>>;
 
+function snapshot(tx: Tx, locationId: string, itemId?: string) {
+  return Promise.all([
+    tx.stockBalance.findMany({
+      where: { locationId, itemId },
+      take: 251,
+      select: { id: true, quantity: true, version: true },
+    }),
+    tx.asset.findMany({
+      where: {
+        locationId,
+        itemId,
+        state: { in: ["IN_STOCK", "QUARANTINED"] },
+        assignmentByAsset: { none: { closedAt: null } },
+      },
+      take: 251,
+      select: { id: true, condition: true, state: true, stockVersion: true },
+    }),
+  ]);
+}
+
+async function membershipChanged(
+  tx: Tx,
+  locationId: string,
+  reference: string | null,
+  lines: Line[],
+) {
+  const itemId = reference?.split(":")[1];
+  const [balances, assets] = await snapshot(tx, locationId, itemId);
+  const expected = new Set(lines.map((line) => line.balanceId ?? line.assetId));
+  return (
+    balances.length + assets.length !== lines.length ||
+    [...balances, ...assets].some(({ id }) => !expected.has(id))
+  );
+}
+
 function differs(line: Line) {
   return (
     line.counted !== line.expected ||
@@ -210,28 +245,11 @@ export class CountService {
           )
             throw new ConflictException("This count cannot be replaced.");
         }
-        const [balances, assets] = await Promise.all([
-          tx.stockBalance.findMany({
-            where: { locationId, itemId: itemId ?? undefined },
-            take: 251,
-            select: { id: true, quantity: true, version: true },
-          }),
-          tx.asset.findMany({
-            where: {
-              locationId,
-              itemId: itemId ?? undefined,
-              state: { in: ["IN_STOCK", "QUARANTINED"] },
-              assignmentByAsset: { none: { closedAt: null } },
-            },
-            take: 251,
-            select: {
-              id: true,
-              condition: true,
-              state: true,
-              stockVersion: true,
-            },
-          }),
-        ]);
+        const [balances, assets] = await snapshot(
+          tx,
+          locationId,
+          itemId ?? undefined,
+        );
         const lines = [
           ...balances.map((row) => ({
             balanceId: row.id,
@@ -361,7 +379,14 @@ export class CountService {
           );
         }
         const status =
-          action === "approve" && (await lockRows(tx, count.countLineByCount))
+          action === "approve" &&
+          ((await lockRows(tx, count.countLineByCount)) ||
+            (await membershipChanged(
+              tx,
+              count.locationId,
+              count.reference,
+              count.countLineByCount,
+            )))
             ? "RECOUNT_REQUIRED"
             : requested;
         if (status === "APPROVED") {
