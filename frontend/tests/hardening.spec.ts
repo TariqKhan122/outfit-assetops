@@ -64,5 +64,25 @@ test("keeps every workspace usable across browser profiles with keyboard navigat
         )
         .toEqual([]);
     }
+    if (info.project.name === "desktop") {
+      const viewport = page.viewportSize()!;
+      await page.setViewportSize({ width: 320, height: viewport.height });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        `320 CSS pixel reflow at ${path}`,
+      ).toBeLessThanOrEqual(321);
+      await page.keyboard.press("Tab");
+      await expect(skip).toBeFocused();
+      const unobscured = await skip.evaluate((link) => {
+        const { x, y, width, height } = link.getBoundingClientRect();
+        return link.contains(
+          document.elementFromPoint(x + width / 2, y + height / 2),
+        );
+      });
+      expect(unobscured, `Keyboard focus unobscured at ${path}`).toBe(true);
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("main")).toBeFocused();
+      await page.setViewportSize(viewport);
+    }
   }
 });

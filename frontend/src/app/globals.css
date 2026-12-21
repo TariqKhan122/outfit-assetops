@@ -272,6 +272,7 @@ body {
   margin-inline: auto;
   padding-block: 1.5rem 3rem;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
 }
 
@@ -376,6 +377,7 @@ body {
   border-radius: var(--radius-panel);
   padding: clamp(1rem, 3vw, 1.6rem);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 
@@ -385,6 +387,7 @@ body {
   flex-wrap: wrap;
   align-items: end;
   gap: 0.75rem;
+  min-inline-size: 0;
 }
 
 .inventory-shell label {
@@ -404,6 +407,7 @@ body {
   padding: 0.45rem 0.6rem;
   min-height: 2.75rem;
   max-width: 100%;
+  min-inline-size: 0;
   color: var(--color-ink);
   font-weight: 400;
 }
