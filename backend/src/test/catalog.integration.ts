@@ -466,6 +466,22 @@ test("stock and asset read models reconcile balances, incoming, thresholds, time
     await request(`/inventory/assets?q=${tag}`, { session: inventory })
   ).json();
   assert.equal(assetList.total, 1);
+  const excluded = await action(
+    `/inventory/assets?q=${tag}`,
+    outsider,
+    "GET",
+    undefined,
+    200,
+  );
+  assert.deepEqual(excluded, { items: [], total: 0, page: 1, pageSize: 25 });
+  const pastLast = await action(
+    `/inventory/assets?q=${tag}&page=2`,
+    inventory,
+    "GET",
+    undefined,
+    200,
+  );
+  assert.deepEqual(pastLast, { items: [], total: 1, page: 2, pageSize: 25 });
   const history = await (
     await request(`/inventory/assets/${assetId}/history`, {
       session: inventory,

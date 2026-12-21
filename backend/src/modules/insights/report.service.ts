@@ -221,6 +221,42 @@ function filters(report: Report, query: Record<string, unknown>) {
   };
 }
 
+function selectionWhere(
+  actor: Principal,
+  report: Report,
+  f: ReturnType<typeof filters>,
+) {
+  return Prisma.join(
+    [
+      scoped(actor, report),
+      ...(f.siteId ? [sql`q.site=${f.siteId}::uuid`] : []),
+      ...(f.locationId ? [sql`q.location=${f.locationId}::uuid`] : []),
+      ...(f.departmentId ? [sql`q.department=${f.departmentId}::uuid`] : []),
+      ...(f.categoryId ? [sql`q.category=${f.categoryId}::uuid`] : []),
+      ...(f.id ? [sql`q.id=${f.id}::uuid`] : []),
+      ...(f.status ? [sql`q.status=${f.status}`] : []),
+      ...(f.from
+        ? [sql`q.at >= (${f.from}::date::timestamp AT TIME ZONE s."timeZone")`]
+        : []),
+      ...(f.to
+        ? [
+            sql`q.at < ((${f.to}::date + 1)::timestamp AT TIME ZONE s."timeZone")`,
+          ]
+        : []),
+      ...(f.backlog ? [sql`q.status IN ('OPEN','TRIAGED','IN_PROGRESS')`] : []),
+      ...(f.overdue
+        ? [
+            report === "maintenance"
+              ? sql`q.due < now() AND q.status IN ('OPEN','TRIAGED','IN_PROGRESS','RESOLVED')`
+              : sql`(q.due AT TIME ZONE 'UTC')::date < (now() AT TIME ZONE s."timeZone")::date
+        ${report === "custody" ? sql`AND q.status='ACTIVE'` : Prisma.empty}`,
+          ]
+        : []),
+    ],
+    " AND ",
+  );
+}
+
 function selection(
   actor: Principal,
   report: Report,
@@ -230,30 +266,6 @@ function selection(
   const value = purchaseReports.includes(report)
     ? sql`CASE WHEN ${scoped(actor, report, true)} THEN q.amount END`
     : sql`q.amount`;
-  const where = [
-    scoped(actor, report),
-    ...(f.siteId ? [sql`q.site=${f.siteId}::uuid`] : []),
-    ...(f.locationId ? [sql`q.location=${f.locationId}::uuid`] : []),
-    ...(f.departmentId ? [sql`q.department=${f.departmentId}::uuid`] : []),
-    ...(f.categoryId ? [sql`q.category=${f.categoryId}::uuid`] : []),
-    ...(f.id ? [sql`q.id=${f.id}::uuid`] : []),
-    ...(f.status ? [sql`q.status=${f.status}`] : []),
-    ...(f.from
-      ? [sql`q.at >= (${f.from}::date::timestamp AT TIME ZONE s."timeZone")`]
-      : []),
-    ...(f.to
-      ? [sql`q.at < ((${f.to}::date + 1)::timestamp AT TIME ZONE s."timeZone")`]
-      : []),
-    ...(f.backlog ? [sql`q.status IN ('OPEN','TRIAGED','IN_PROGRESS')`] : []),
-    ...(f.overdue
-      ? [
-          report === "maintenance"
-            ? sql`q.due < now() AND q.status IN ('OPEN','TRIAGED','IN_PROGRESS','RESOLVED')`
-            : sql`(q.due AT TIME ZONE 'UTC')::date < (now() AT TIME ZONE s."timeZone")::date
-        ${report === "custody" ? sql`AND q.status='ACTIVE'` : Prisma.empty}`,
-        ]
-      : []),
-  ];
   const distinct =
     report === "open-orders" && dedupeOrders
       ? sql`DISTINCT ON (q.id)`
@@ -263,7 +275,7 @@ function selection(
     q.site AS "siteId", q.location AS "locationId", q.department AS "departmentId", q.category AS "categoryId"
     FROM ${source(report)} JOIN "Site" s ON s.id=q.site LEFT JOIN "Location" l ON l.id=q.location
     LEFT JOIN "Department" d ON d.id=q.department LEFT JOIN "Category" c ON c.id=q.category
-    WHERE ${Prisma.join(where, " AND ")} ${report === "open-orders" && dedupeOrders ? sql`ORDER BY q.id,q.location,q.category` : Prisma.empty}`;
+    WHERE ${selectionWhere(actor, report, f)} ${report === "open-orders" && dedupeOrders ? sql`ORDER BY q.id,q.location,q.category` : Prisma.empty}`;
 }
 
 type Row = {
@@ -297,27 +309,28 @@ export class ReportService {
   async dashboard(actor: Principal) {
     const entries = metrics.filter((m) => canUse(actor, m.report));
     if (!entries.length) return { metrics: [], totals: [] };
-    const rows = entries.map(
-      (m) => sql`SELECT ${m.key}::text AS key,count(*)::int AS count
-      FROM (${selection(actor, m.report, filters(m.report, m.filters))}) data`,
-    );
+    const rows = entries.map((m) => {
+      const filter = filters(m.report, m.filters);
+      const count =
+        m.report === "open-orders" ? sql`count(DISTINCT q.id)` : sql`count(*)`;
+      return sql`SELECT ${m.key}::text AS key,${count}::int AS count FROM ${source(m.report)}
+        ${filter.overdue ? sql`JOIN "Site" s ON s.id=q.site` : Prisma.empty}
+        WHERE ${selectionWhere(actor, m.report, filter)}`;
+    });
     const purchases = selection(
       actor,
       "procurement",
       filters("procurement", {}),
     );
-    const [counts, totals] = await this.db.client.$transaction(
-      [
-        this.db.client.$queryRaw<
-          { key: string; count: number }[]
-        >`${Prisma.join(rows, " UNION ALL ")}`,
-        this.db.client.$queryRaw<
-          Money[]
-        >`SELECT currency,kind,sum(amount)::text AS amount,count(amount)::int AS priced
-        FROM (${purchases}) p WHERE amount IS NOT NULL GROUP BY currency,kind ORDER BY currency,kind`,
-      ],
-      { isolationLevel: "RepeatableRead" },
-    );
+    const [{ counts, totals }] = await this.db.client.$queryRaw<
+      { counts: { key: string; count: number }[]; totals: Money[] }[]
+    >`WITH counts AS (${Prisma.join(rows, " UNION ALL ")}),
+      totals AS (
+        SELECT currency,kind,sum(amount)::text AS amount,count(amount)::int AS priced
+        FROM (${purchases}) p WHERE amount IS NOT NULL GROUP BY currency,kind
+      )
+      SELECT (SELECT jsonb_agg(counts) FROM counts) AS counts,
+        COALESCE((SELECT jsonb_agg(totals ORDER BY currency,kind) FROM totals), '[]'::jsonb) AS totals`;
     return {
       metrics: entries.map((m) => ({
         ...m,

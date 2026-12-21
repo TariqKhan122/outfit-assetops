@@ -9,7 +9,12 @@ import { Database } from "../../database/database";
 import { Prisma } from "../../generated/prisma/client";
 import { AssetState } from "../../generated/prisma/enums";
 import { record, text, uuid } from "../auth/input";
-import { allows, isGlobalAdmin, type Principal } from "../auth/policy";
+import {
+  allows,
+  isGlobalAdmin,
+  type Grant,
+  type Principal,
+} from "../auth/policy";
 import {
   assetReaders,
   inventoryWrite,
@@ -43,44 +48,77 @@ const assetFields = {
   },
 } satisfies Prisma.AssetSelect;
 
+function assetGrants(actor: Principal) {
+  return actor.grants.filter(
+    (grant): grant is Grant & { siteId: string } =>
+      grant.siteId !== null &&
+      assetReaders.some((role) => role === grant.role.code),
+  );
+}
+
+function employeeCustodyId(actor: Principal) {
+  return actor.grants.some(({ role }) => role.code === "EMPLOYEE")
+    ? actor.employeeId
+    : null;
+}
+
 function assetScope(actor: Principal): Prisma.AssetWhereInput {
   if (isGlobalAdmin(actor)) return {};
-  const scopes: Prisma.AssetWhereInput[] = actor.grants.flatMap((grant) => {
-    if (!grant.siteId || !assetReaders.some((role) => role === grant.role.code))
-      return [];
-    return [
-      {
-        location: {
-          siteId: grant.siteId,
-          ...(grant.locationId ? { id: grant.locationId } : {}),
-        },
-        ...(grant.departmentId
-          ? {
-              assignmentByAsset: {
-                some: {
-                  closedAt: null,
-                  employee: {
-                    departmentId: grant.departmentId,
-                    siteId: grant.siteId,
-                  },
-                },
+  const scopes: Prisma.AssetWhereInput[] = assetGrants(actor).map((grant) => ({
+    location: {
+      siteId: grant.siteId,
+      ...(grant.locationId ? { id: grant.locationId } : {}),
+    },
+    ...(grant.departmentId
+      ? {
+          assignmentByAsset: {
+            some: {
+              closedAt: null,
+              employee: {
+                departmentId: grant.departmentId,
+                siteId: grant.siteId,
               },
-            }
-          : {}),
-      },
-    ];
-  });
-  if (
-    actor.employeeId &&
-    actor.grants.some(({ role }) => role.code === "EMPLOYEE")
-  ) {
+            },
+          },
+        }
+      : {}),
+  }));
+  const employeeId = employeeCustodyId(actor);
+  if (employeeId) {
     scopes.push({
       assignmentByAsset: {
-        some: { employeeId: actor.employeeId, closedAt: null },
+        some: { employeeId, closedAt: null },
       },
     });
   }
   return { OR: scopes };
+}
+
+function assetListScope(actor: Principal) {
+  if (isGlobalAdmin(actor)) return Prisma.sql`TRUE`;
+  const scopes = assetGrants(actor).map(
+    (grant) => Prisma.sql`(
+    l."siteId"=${grant.siteId}::uuid
+    ${grant.locationId ? Prisma.sql`AND l.id=${grant.locationId}::uuid` : Prisma.empty}
+    ${
+      grant.departmentId
+        ? Prisma.sql`AND EXISTS (
+      SELECT 1 FROM "Assignment" c JOIN "Employee" e ON e.id=c."employeeId"
+      WHERE c."assetId"=a.id AND c."closedAt" IS NULL
+        AND e."departmentId"=${grant.departmentId}::uuid AND e."siteId"=${grant.siteId}::uuid
+    )`
+        : Prisma.empty
+    }
+  )`,
+  );
+  const employeeId = employeeCustodyId(actor);
+  if (employeeId)
+    scopes.push(Prisma.sql`EXISTS (
+    SELECT 1 FROM "Assignment" c WHERE c."assetId"=a.id AND c."closedAt" IS NULL AND c."employeeId"=${employeeId}::uuid
+  )`);
+  return scopes.length
+    ? Prisma.sql`(${Prisma.join(scopes, " OR ")})`
+    : Prisma.sql`FALSE`;
 }
 
 type BalanceRow = {
@@ -147,52 +185,88 @@ export class InventoryService {
     const { page, pageSize, skip, take } = pagination(query);
     const search =
       query.q === undefined ? undefined : text(query.q, "search", 120);
-    const match = search
-      ? { contains: search, mode: Prisma.QueryMode.insensitive }
-      : undefined;
+    const locationId = query.locationId
+      ? uuid(query.locationId, "location")
+      : null;
     if (
       query.state &&
       !Object.values(AssetState).some((state) => state === query.state)
-    )
+    ) {
       throw new BadRequestException("Invalid asset state.");
-    const filters: Prisma.AssetWhereInput = {
-      locationId: query.locationId
-        ? uuid(query.locationId, "location")
-        : undefined,
-      state: query.state ? (query.state as AssetState) : undefined,
-      ...(match
-        ? {
-            OR: [
-              { tag: match },
-              { serialNumber: match },
-              { item: { sku: match } },
-              { item: { name: match } },
-            ],
-          }
-        : {}),
-    };
-    const where = { AND: [assetScope(actor), filters] };
-    const [items, total] = await this.db.client.$transaction([
-      this.db.client.asset.findMany({
-        where,
-        select: assetFields,
-        skip,
-        take,
-        orderBy: { tag: "asc" },
-      }),
-      this.db.client.asset.count({ where }),
-    ]);
+    }
+    const rows = await this.db.client.$queryRaw<
+      (Prisma.AssetGetPayload<{ select: typeof assetFields }> & {
+        total: number;
+      })[]
+    >`
+      WITH visible AS MATERIALIZED (
+        SELECT a.id,a.tag FROM "Asset" a JOIN "Location" l ON l.id=a."locationId"
+        ${search ? Prisma.sql`JOIN "Item" i ON i.id=a."itemId"` : Prisma.empty}
+        WHERE ${assetListScope(actor)}
+        ${locationId ? Prisma.sql`AND l.id=${locationId}::uuid` : Prisma.empty}
+        ${query.state ? Prisma.sql`AND a.state=${query.state}::"AssetState"` : Prisma.empty}
+        ${
+          search
+            ? Prisma.sql`AND (strpos(lower(a.tag),lower(${search}))>0
+          OR strpos(lower(a."serialNumber"),lower(${search}))>0 OR strpos(lower(i.sku),lower(${search}))>0
+          OR strpos(lower(i.name),lower(${search}))>0)`
+            : Prisma.empty
+        }
+      ), page_ids AS (SELECT id FROM visible ORDER BY tag OFFSET ${skip} LIMIT ${take}),
+      details AS (
+        SELECT a.id,a.tag,a."serialNumber",a."purchaseReference",a.condition,a.state,a."warrantyEndsAt",
+          a."createdAt",a."openingBatchId",
+          jsonb_build_object('id',i.id,'sku',i.sku,'name',i.name,'archivedAt',i."archivedAt") AS item,
+          jsonb_build_object('id',l.id,'code',l.code,'name',l.name,'siteId',l."siteId",'archivedAt',l."archivedAt",
+            'site',jsonb_build_object('timeZone',s."timeZone")) AS location
+        FROM page_ids p JOIN "Asset" a ON a.id=p.id JOIN "Item" i ON i.id=a."itemId"
+        JOIN "Location" l ON l.id=a."locationId" JOIN "Site" s ON s.id=l."siteId"
+      )
+      SELECT d.*, totals.total FROM (SELECT count(*)::int AS total FROM visible) totals
+      LEFT JOIN details d ON true ORDER BY d.tag`;
     return {
-      items: items.map(({ purchaseReference, openingBatchId, ...item }) => ({
-        ...item,
-        ...(allows(actor, assetReaders, {
-          siteId: item.location.siteId,
-          locationId: item.location.id,
-        })
-          ? { purchaseReference, openingBatchId }
-          : {}),
-      })),
-      total,
+      items: rows
+        .filter((row) => row.id)
+        .map(
+          ({
+            id,
+            tag,
+            serialNumber,
+            state,
+            condition,
+            warrantyEndsAt,
+            createdAt,
+            purchaseReference,
+            openingBatchId,
+            item,
+            location,
+          }) => ({
+            id,
+            tag,
+            serialNumber,
+            state,
+            condition,
+            warrantyEndsAt,
+            createdAt,
+            item: {
+              ...item,
+              archivedAt: item.archivedAt ? new Date(item.archivedAt) : null,
+            },
+            location: {
+              ...location,
+              archivedAt: location.archivedAt
+                ? new Date(location.archivedAt)
+                : null,
+            },
+            ...(allows(actor, assetReaders, {
+              siteId: location.siteId,
+              locationId: location.id,
+            })
+              ? { purchaseReference, openingBatchId }
+              : {}),
+          }),
+        ),
+      total: rows[0].total,
       page,
       pageSize,
     };
@@ -389,18 +463,13 @@ export class InventoryService {
     `;
     const filter =
       query.lowStock === "true" ? Prisma.sql`WHERE "lowStock"` : Prisma.empty;
-    const [items, [count]] = await this.db.client.$transaction(
-      [
-        this.db.client.$queryRaw<
-          BalanceRow[]
-        >`${source} SELECT * FROM visible ${filter} ORDER BY sku, location, "locationId" OFFSET ${skip} LIMIT ${take}`,
-        this.db.client.$queryRaw<
-          { total: number }[]
-        >`${source} SELECT count(*)::int AS total FROM visible ${filter}`,
-      ],
-      { isolationLevel: "RepeatableRead" },
-    );
-    return { items, total: count.total, page, pageSize };
+    const [result] = await this.db.client.$queryRaw<
+      { items: BalanceRow[]; total: number }[]
+    >`${source}, filtered AS MATERIALIZED (SELECT * FROM visible ${filter}),
+       page_rows AS (SELECT * FROM filtered ORDER BY sku, location, "locationId" OFFSET ${skip} LIMIT ${take})
+       SELECT (SELECT count(*)::int FROM filtered) AS total,
+         COALESCE((SELECT jsonb_agg(p ORDER BY p.sku, p.location, p."locationId") FROM page_rows p), '[]'::jsonb) AS items`;
+    return { ...result, page, pageSize };
   }
 
   async reorder(actor: Principal, input: unknown) {
