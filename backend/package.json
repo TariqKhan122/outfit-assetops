@@ -44,7 +44,8 @@
     "test:custody": "node --test dist/test/custody.integration.js",
     "test:stock": "node --test dist/test/stock.integration.js",
     "test:maintenance": "node --test dist/test/maintenance.integration.js",
-    "test:insights": "node --test dist/test/insights.integration.js"
+    "test:insights": "node --test dist/test/insights.integration.js",
+    "test:performance": "node dist/test/performance.js"
   },
   "overrides": {
     "@prisma/config": {

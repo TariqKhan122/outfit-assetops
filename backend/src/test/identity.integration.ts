@@ -139,6 +139,40 @@ after(async () => {
   await db.$disconnect();
 });
 
+test("requires an authenticated session on every protected OpenAPI operation", async () => {
+  const result = await request("/docs-json");
+  assert.equal(result.status, 200);
+  const contract = (await result.json()) as {
+    paths: Record<string, Record<string, unknown>>;
+  };
+  const publicRoutes = new Set([
+    "GET /health/live",
+    "GET /health/ready",
+    "POST /auth/login",
+    "POST /auth/redeem-access",
+  ]);
+  const methods = new Set(["get", "post", "patch", "put", "delete"]);
+  const operations = Object.entries(contract.paths).flatMap(([path, verbs]) =>
+    Object.keys(verbs)
+      .filter((method) => methods.has(method))
+      .map((method) => ({
+        route: path.replace(/^\/api\/v1/, ""),
+        verb: method.toUpperCase(),
+      })),
+  );
+  assert.ok(operations.length >= 75, "Expected the complete module contract");
+  for (const { route, verb } of operations) {
+    if (publicRoutes.has(`${verb} ${route}`)) continue;
+    const target = route.replace(
+      /\{[^}]+\}/g,
+      "00000000-0000-4000-8000-000000000001",
+    );
+    const response = await request(target, { method: verb });
+    assert.equal(response.status, 401, `${verb} ${route}`);
+    await response.arrayBuffer();
+  }
+});
+
 test("health, public contract and protected session responses", async () => {
   assert.equal((await request("/health/ready")).status, 200);
   assert.equal((await request("/auth/me")).status, 401);

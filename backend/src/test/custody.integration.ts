@@ -611,6 +611,52 @@ test("links a shortage to approved purchasing and reconciles two partial receipt
     [full.lines[0].received, full.lines[0].fulfilled, full.lines[0].pending],
     [10, 10, 0],
   );
+  const count = await call(
+    "/stock-control/counts",
+    inventoryCookie,
+    "POST",
+    { operationKey: randomUUID(), locationId, itemId: scarce },
+    201,
+  );
+  const snapshot = await call(
+    `/stock-control/counts/${count.id}`,
+    inventoryCookie,
+    "GET",
+    undefined,
+    200,
+  );
+  assert.equal(snapshot.countLineByCount[0].expected, 0);
+  const actions = `/stock-control/counts/${count.id}/actions`;
+  await call(
+    actions,
+    inventoryCookie,
+    "POST",
+    {
+      action: "observe",
+      lineId: snapshot.countLineByCount[0].id,
+      counted: 1,
+      reason: "Found a sealed spare unit",
+    },
+    201,
+  );
+  await call(actions, inventoryCookie, "POST", { action: "submit" }, 201);
+  const review = await call(
+    actions,
+    managerCookie,
+    "POST",
+    { action: "approve", reason: "Verified the physical variance" },
+    201,
+  );
+  assert.equal(review.status, "APPROVED");
+  const reconciled = await call(
+    `/stock-control/reconciliation?itemId=${scarce}&locationId=${locationId}`,
+    inventoryCookie,
+    "GET",
+    undefined,
+    200,
+  );
+  assert.equal(reconciled.items[0].quantity, 1);
+  assert.equal(reconciled.items[0].difference, "0");
   await call(
     `/custody/requests/${id}/fulfill`,
     inventoryCookie,
@@ -624,6 +670,138 @@ test("links a shortage to approved purchasing and reconciles two partial receipt
     },
     409,
   );
+});
+
+test("takes newly received serialized equipment through issue, acknowledgment and physical return", async () => {
+  const vendor = await db.vendor.create({
+    data: { name: `Fixture Serials ${code}` },
+  });
+  const order = await call(
+    "/procurement/orders",
+    buyerCookie,
+    "POST",
+    {
+      departmentId: departmentB,
+      vendorId: vendor.id,
+      reference: `SER-PO-${code}`,
+      expectedOn: "2027-01-18",
+      exceptionReason: "Documented replacement requirement",
+      lines: [
+        {
+          itemId: serialized,
+          quantity: 1,
+          unitCost: "48000",
+          destinationId: locationId,
+        },
+      ],
+    },
+    201,
+  );
+  await call(
+    `/procurement/orders/${order.id}/actions`,
+    managerCookie,
+    "POST",
+    { action: "APPROVE", reason: "Approved replacement equipment" },
+    200,
+  );
+  await call(
+    `/procurement/orders/${order.id}/actions`,
+    buyerCookie,
+    "POST",
+    { action: "ISSUE", reason: "Released the approved order" },
+    200,
+  );
+  const tag = `SER-TAG-${code}`;
+  await call(
+    `/procurement/orders/${order.id}/receipts`,
+    inventoryCookie,
+    "POST",
+    {
+      operationKey: randomUUID(),
+      locationId,
+      reference: `SER-RX-${code}`,
+      receivedOn: "2026-12-01",
+      lines: [
+        {
+          orderLineId: order.lines[0].id,
+          accepted: 1,
+          condition: "NEW",
+          tags: [{ tag }],
+        },
+      ],
+    },
+    201,
+  );
+  const registered = await db.asset.findUniqueOrThrow({ where: { tag } });
+  assert.equal(registered.state, "IN_STOCK");
+  const issued = await call(
+    "/custody/direct-issue",
+    inventoryCookie,
+    "POST",
+    {
+      operationKey: randomUUID(),
+      assetId: registered.id,
+      employeeId: employeeB,
+      itemId: serialized,
+      locationId,
+      quantity: 1,
+      reason: "Replacement handover after receiving",
+    },
+    201,
+  );
+  const assignmentId = issued.assignmentId;
+  await call(
+    `/custody/assignments/${assignmentId}/acknowledge`,
+    employeeCookie,
+    "POST",
+    undefined,
+    200,
+  );
+  const pending = await call(
+    "/custody/cases",
+    employeeCookie,
+    "POST",
+    {
+      kind: "ASSET_RETURN",
+      assignmentId,
+      reason: "Replacement equipment returned after use",
+    },
+    201,
+  );
+  await call(
+    `/custody/cases/${pending.id}/resolve`,
+    inventoryCookie,
+    "POST",
+    {
+      decision: "COMPLETE",
+      locationId,
+      condition: "GOOD",
+      resolution: "Physically received and tested",
+    },
+    200,
+  );
+  const final = await db.asset.findUniqueOrThrow({
+    where: { id: registered.id },
+  });
+  assert.equal(final.state, "IN_STOCK");
+  assert.equal(final.condition, "GOOD");
+  assert.ok(
+    (await db.assignment.findUniqueOrThrow({ where: { id: assignmentId } }))
+      .closedAt,
+  );
+  const history = await call(
+    `/inventory/assets/${registered.id}/history`,
+    inventoryCookie,
+    "GET",
+    undefined,
+    200,
+  );
+  for (const type of ["RECEIVED", "ASSIGNED", "RETURNED"]) {
+    assert.ok(
+      history.items.some((entry: { type: string }) => entry.type === type),
+      type,
+    );
+  }
 });
 
 test("allows only one serialized assignment and preserves acknowledgment and damage inspection history", async () => {
