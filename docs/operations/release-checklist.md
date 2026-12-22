@@ -1,9 +1,9 @@
-﻿# Release candidate checklist
+# Release candidate checklist
 
 Use the acceptance criteria and Phase 10 evidence for the exact revision under review. Record owners, dates and artifacts alongside any approvals.
 
 - [ ] Identify the immutable candidate SHA, repository destination, deployment configuration and application version.
-- [ ] Verify hosted candidate CI, including PostgreSQL 17 migrations, isolated integration suites, browser coverage and full dependency review.
+- [x] Verify hosted candidate CI for `58411658b5f87f7661a34eac70395050130b1def`. PostgreSQL 17 migrations, isolated integration suites, browser coverage, dependency review and all three image builds passed. [GitHub Actions run](https://github.com/TariqKhan122/outfit-assetops/actions/runs/50990169360)
 - [ ] Demonstrate the fictional evaluator workflows and role-scope denial to the designated business and engineering signatories.
 - [ ] Attach physical-device and screen-reader results to AC-12.
 - [ ] Confirm staging enforcement of TLS, ingress, scanner availability, environment isolation, backup schedules, recovery and alerts.

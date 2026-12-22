@@ -60,13 +60,13 @@ Reviewed against the SRS Version 1.1 and approved pilot decisions in Phase 10. T
 | FR-U01 | 11 | Mandatory | 02–08 | T02, T09, AC-10 | [Phase 08 evidence](../qa/phase-08.md). |
 | FR-U02 | 11 | Mandatory | 02–08 | T02, T09, AC-10 | [Phase 08 evidence](../qa/phase-08.md). |
 | NFR-01 | 17 | Mandatory | 01–10 as applicable | T01, AC-11 | Implemented controls. Both local dependency audits passed. |
-| NFR-02 | 17 | Mandatory | 01–10 as applicable | T02 | Phase 09 API authorization evidence. Hosted candidate CI pending. |
+| NFR-02 | 17 | Mandatory | 01–10 as applicable | T02 | Phase 09 API authorization evidence. Phase 10 hosted candidate CI passed. |
 | NFR-03 | 17 | Mandatory | 01–10 as applicable | T04–T08 | Phase 09 database regression and concurrency evidence. |
 | NFR-04 | 17 | Mandatory | 01–10 as applicable | AC-12 | Phase 09 local 100-client benchmark passed. Hosted pilot capacity unmeasured. |
 | NFR-05 | 17 | Mandatory | 01–10 as applicable | AC-13 | Local restore rehearsed. Hosted recovery, SLA and retention sign-off open. |
 | NFR-06 | 17 | Mandatory | 01–10 as applicable | AC-12 | Automated browser and axe evidence. Manual screen-reader checks open. |
 | NFR-07 | 17 | Mandatory | 01–10 as applicable | T02, T09, AC-06 | Implemented privacy controls and scan gate. Live scanner and retention sign-off open. |
-| NFR-08 | 17 | Mandatory | 01–10 as applicable | AC-11, AC-13 | Prior hosted quality gates passed. Phase 10 candidate evidence in QA. |
+| NFR-08 | 17 | Mandatory | 01–10 as applicable | AC-11, AC-13 | Phase 10 hosted quality gates passed. Candidate evidence in QA. |
 | NFR-09 | 17 | Mandatory | 01–10 as applicable | AC-12 | Desktop and emulated mobile browser evidence. Physical devices open. |
 | NFR-10 | 17 | Mandatory | 01–10 as applicable | AC-10, AC-13 | Health, request IDs and reminder observability available. Hosted alert routing open. |
 | CO-01 | — | Accepted | 05 | T06, AC-07 | Phase 05 custody and offboarding evidence. |
