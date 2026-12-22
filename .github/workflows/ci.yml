@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - "feat/phase-*"
+      - feat/ui-ux-enhancement
       - "test/phase-*"
       - "release/phase-*"
   workflow_dispatch:
