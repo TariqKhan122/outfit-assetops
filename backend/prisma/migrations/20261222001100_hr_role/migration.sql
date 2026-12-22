@@ -1,0 +1,1 @@
+ALTER TYPE "RoleCode" ADD VALUE 'HR';

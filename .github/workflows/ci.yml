@@ -1,0 +1,107 @@
+name: Application checks
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - "feat/phase-*"
+      - feat/ui-ux-enhancement
+      - "test/phase-*"
+      - "release/phase-*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      CHECKPOINT_DISABLE: "1"
+      TEST_DATABASE_URL: postgresql://outfit_test:outfit_test@127.0.0.1:5432/outfit_test
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: outfit_test
+          POSTGRES_PASSWORD: outfit_test
+          POSTGRES_DB: outfit_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U outfit_test -d outfit_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - run: npm install --global npm@11.20.0
+      - run: npm run setup
+      - run: npx --prefix frontend playwright install --with-deps chromium firefox webkit
+      - name: Check lockfiles for high-severity advisories
+        run: |
+          npm --prefix backend audit --audit-level=high
+          npm --prefix frontend audit --audit-level=high
+      - name: Apply PostgreSQL migrations
+        run: npm --prefix backend run db:migrate
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+      - name: Verify applications with fictional browser fixtures
+        run: |
+          export TEST_DEMO_PASSWORD="$(openssl rand -hex 24)"
+          npm run check
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+          TEST_BROWSER_MATRIX: portable
+      - name: Verify identity, catalog, procurement, and custody in isolated databases
+        run: |
+          for suite in integration catalog procurement custody; do
+            database="outfit_${suite}_test"
+            docker exec "${{ job.services.postgres.id }}" createdb -U outfit_test "$database"
+            export TEST_DATABASE_URL="postgresql://outfit_test:outfit_test@127.0.0.1:5432/$database"
+            DATABASE_URL="$TEST_DATABASE_URL" npm --prefix backend run db:migrate
+            npm --prefix backend run "test:$suite"
+          done
+      - name: Verify stock control with independent PostgreSQL fixtures
+        env:
+          TEST_DATABASE_URL: postgresql://outfit_test:outfit_test@127.0.0.1:5432/outfit_stock_test
+        run: |
+          docker exec ${{ job.services.postgres.id }} createdb -U outfit_test outfit_stock_test
+          DATABASE_URL="$TEST_DATABASE_URL" npm --prefix backend run db:migrate
+          npm --prefix backend run test:stock
+      - name: Verify maintenance and retirement with independent PostgreSQL fixtures
+        env:
+          TEST_DATABASE_URL: postgresql://outfit_test:outfit_test@127.0.0.1:5432/outfit_maintenance_test
+        run: |
+          docker exec ${{ job.services.postgres.id }} createdb -U outfit_test outfit_maintenance_test
+          DATABASE_URL="$TEST_DATABASE_URL" npm --prefix backend run db:migrate
+          npm --prefix backend run test:maintenance
+      - name: Verify insights and reminders with independent PostgreSQL fixtures
+        env:
+          TEST_DATABASE_URL: postgresql://outfit_test:outfit_test@127.0.0.1:5432/outfit_insights_test
+        run: |
+          docker exec ${{ job.services.postgres.id }} createdb -U outfit_test outfit_insights_test
+          DATABASE_URL="$TEST_DATABASE_URL" npm --prefix backend run db:migrate
+          npm --prefix backend run test:insights
+
+  delivery-images:
+    if: github.ref == 'refs/heads/release/phase-10-delivery' || github.base_ref == 'release/phase-10-delivery'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build private delivery images
+        run: |
+          docker build -f deploy/api.Dockerfile -t outfit-assetops-api .
+          docker build -f deploy/api.Dockerfile --target migrate -t outfit-assetops-migrate .
+          docker build -f deploy/web.Dockerfile -t outfit-assetops-web .

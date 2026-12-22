@@ -1,0 +1,23 @@
+[Unit]
+Description=Outfit AssetOps web
+After=assetops-api.service
+Wants=assetops-api.service
+
+[Service]
+User=assetops-web
+Group=assetops-web
+WorkingDirectory=/srv/assetops/current/frontend
+Environment=NODE_ENV=production
+Environment=NEXT_TELEMETRY_DISABLED=1
+Environment=ASSETOPS_API_ORIGIN=http://127.0.0.1:3001
+ExecStart=/usr/local/bin/node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
