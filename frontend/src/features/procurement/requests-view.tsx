@@ -452,7 +452,9 @@ export function RequestsView({ departments }: { departments: Department[] }) {
                   </table>
                 </DataTable>
               ) : (
-                <p role="status">No purchase requests match these filters.</p>
+                <p role="status" className="module-empty">
+                  No purchase requests match these filters.
+                </p>
               )}
               <Pager result={result.data} move={setPage} />
             </>

@@ -434,6 +434,7 @@ export function UserAdmin({ currentUserId }: { currentUserId: string }) {
                       <button
                         type="button"
                         disabled={busy}
+                        className={user.active ? "danger" : "secondary"}
                         onClick={() => update(user, false)}
                       >
                         {user.active ? "Deactivate" : "Reactivate"}

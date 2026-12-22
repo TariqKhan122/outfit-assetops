@@ -7,7 +7,7 @@ export function ItemStatus({ value }: { value: string }) {
   return (
     <span
       className="inventory-status"
-      data-state={value.toLowerCase().replaceAll(" ", "-")}
+      data-state={value.toLowerCase().replace(/[ _]+/g, "-")}
     >
       {value}
     </span>
@@ -73,7 +73,12 @@ export function Pager({
 }
 
 export function Feedback({ result }: { result?: { error?: string } }) {
-  if (!result) return <p role="status">Loading records…</p>;
+  if (!result)
+    return (
+      <p className="loading-records" role="status">
+        Loading records…
+      </p>
+    );
   return result.error ? (
     <p role="alert" className="error-text">
       {result.error}

@@ -9,6 +9,45 @@ import type { Identity } from "../identity/session";
 import { Feedback, ItemStatus, Pager } from "../inventory/inventory-ui";
 import { label, type Page, useData } from "../inventory/model";
 
+function money(amount: string, currency: string | null) {
+  // Keep the API decimal string exact, including large values and fractional digits.
+  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(amount);
+  if (!match) return [currency, amount].filter(Boolean).join(" ");
+  const [, sign, whole, fraction = ""] = match;
+  const grouped = new Intl.NumberFormat("en-US").format(BigInt(whole));
+  return [
+    currency,
+    sign + grouped + "." + fraction.replace(/0+$/, "").padEnd(2, "0"),
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+function Reference({ row }: { row: RecordRow }) {
+  const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(row.ref);
+  const kind = label(row.kind);
+  return (
+    <>
+      {uuid ? (
+        <details className="report-reference">
+          <summary>
+            {kind} #{row.ref.slice(0, 8).toUpperCase()}
+          </summary>
+          <small>{row.ref}</small>
+        </details>
+      ) : (
+        row.ref
+      )}
+      <small>
+        {row.label}
+        {!uuid &&
+          row.label.toLowerCase() !== kind.toLowerCase() &&
+          " \u00b7 " + kind}
+      </small>
+    </>
+  );
+}
+
 const root = "/insights";
 const labels: Record<string, string> = {
   inventory: "Inventory register",
@@ -144,9 +183,7 @@ function PurchaseTotals({ totals }: { totals: Money[] }) {
                   ? "Net ordered value"
                   : "Posted receipt value"}
               </dt>
-              <dd>
-                {row.currency} {row.amount}
-              </dd>
+              <dd>{money(row.amount, row.currency)}</dd>
               <dt>{row.priced} priced entries</dt>
             </div>
           ))}
@@ -195,6 +232,7 @@ export function InsightsWorkspace({
   const [view, setView] = useState(initialInbox ? "inbox" : "dashboard");
   const [drillDown, setDrillDown] = useState(initialMetric);
   const [report, setReport] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState("");
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
@@ -435,7 +473,19 @@ export function InsightsWorkspace({
                   ))}
                 </select>
               </label>
+              <button
+                type="button"
+                className="secondary filter-toggle"
+                aria-expanded={filtersOpen}
+                aria-controls="report-filters"
+                onClick={() => setFiltersOpen(!filtersOpen)}
+              >
+                {filtersOpen ? "Hide filters" : "Filters and export"}
+                {effectiveFilters ? " \u00b7 Active" : ""}
+              </button>
               <form
+                id="report-filters"
+                data-expanded={filtersOpen}
                 key={`${chosen}-${effectiveFilters}`}
                 className="inventory-filters"
                 onSubmit={apply}
@@ -519,7 +569,11 @@ export function InsightsWorkspace({
                   </label>
                 )}
                 <button>Apply filters</button>
-                <button type="button" onClick={() => show("reports", chosen)}>
+                <button
+                  className="secondary"
+                  type="button"
+                  onClick={() => show("reports", chosen)}
+                >
                   Clear filters
                 </button>
                 <button
@@ -558,10 +612,7 @@ export function InsightsWorkspace({
                       {rows.data.items.map((row) => (
                         <tr key={`${row.kind}-${row.id}`}>
                           <th scope="row">
-                            {row.ref}
-                            <small>
-                              {row.label} · {label(row.kind)}
-                            </small>
+                            <Reference row={row} />
                           </th>
                           <td>
                             <ItemStatus value={label(row.status)} />
@@ -576,7 +627,7 @@ export function InsightsWorkspace({
                           {chosen === "procurement" && (
                             <td>
                               {row.amount
-                                ? `${row.currency} ${row.amount}`
+                                ? money(row.amount, row.currency)
                                 : "—"}
                             </td>
                           )}

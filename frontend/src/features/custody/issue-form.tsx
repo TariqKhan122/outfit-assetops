@@ -238,7 +238,9 @@ export function HandoverForm({
               Expected return <input type="date" name="dueOn" />
             </label>
             {location && choices?.items && !matching.length && (
-              <p role="status">No assignable units at this location.</p>
+              <p role="status" className="module-empty">
+                No assignable units at this location.
+              </p>
             )}
           </>
         ) : (

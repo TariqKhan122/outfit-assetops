@@ -110,7 +110,9 @@ export function DirectoryEditor({
         </p>
       )}
       {kind !== "sites" && !choices && !error && (
-        <p role="status">Loading related records…</p>
+        <p role="status" className="loading-records">
+          Loading related records…
+        </p>
       )}
       {(kind === "sites" || choices) && (
         <form onSubmit={submit} className="form-stack">
@@ -236,7 +238,12 @@ export function DirectoryEditor({
               {busy ? "Saving…" : "Save record"}
             </button>
             {row && (
-              <button type="button" disabled={busy} onClick={archive}>
+              <button
+                className="danger"
+                type="button"
+                disabled={busy}
+                onClick={archive}
+              >
                 Archive record
               </button>
             )}

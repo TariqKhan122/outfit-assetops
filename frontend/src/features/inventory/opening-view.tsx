@@ -366,7 +366,7 @@ export function OpeningView({ locations }: { locations: Location[] }) {
               />
             ))
           ) : (
-            <p role="status">
+            <p role="status" className="module-empty">
               No opening reconciliations are visible for your scope.
             </p>
           )}

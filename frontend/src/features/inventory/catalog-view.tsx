@@ -530,7 +530,7 @@ export function CatalogView({
                               </button>
                               <button
                                 type="button"
-                                className="secondary"
+                                className="danger"
                                 onClick={() => archive(row)}
                                 disabled={busy}
                                 aria-label={`Archive ${row.name}`}
@@ -547,7 +547,9 @@ export function CatalogView({
               </table>
             </DataTable>
           ) : (
-            <p role="status">No {kind} match these filters.</p>
+            <p role="status" className="module-empty">
+              No {kind} match these filters.
+            </p>
           )}
           <Pager result={result.data} move={setPage} />
         </>

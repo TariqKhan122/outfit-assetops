@@ -853,7 +853,9 @@ export function EmployeeRequests({
                   </table>
                 </DataTable>
               ) : (
-                <p role="status">No employee requests match these filters.</p>
+                <p role="status" className="module-empty">
+                  No employee requests match these filters.
+                </p>
               )}
               <Pager result={list.data} move={setPage} />
             </>

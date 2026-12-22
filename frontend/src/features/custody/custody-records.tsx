@@ -350,7 +350,9 @@ export function AssignmentsView() {
               <AssignmentCard key={item.id} record={item} refresh={refresh} />
             ))
           ) : (
-            <p role="status">No custody records match these filters.</p>
+            <p role="status" className="module-empty">
+              No custody records match these filters.
+            </p>
           )}
           <Pager result={result.data} move={setPage} />
         </>
@@ -437,7 +439,7 @@ export function ConsumablesView() {
               </table>
             </DataTable>
           ) : (
-            <p role="status">
+            <p role="status" className="module-empty">
               No consumable issues are visible for this account.
             </p>
           )}
@@ -627,7 +629,9 @@ export function CasesView() {
               </details>
             ))
           ) : (
-            <p role="status">No custody cases match this status.</p>
+            <p role="status" className="module-empty">
+              No custody cases match this status.
+            </p>
           )}
           <Pager result={listing.data} move={setPage} />
         </>

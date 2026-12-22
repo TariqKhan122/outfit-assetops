@@ -1,5 +1,6 @@
 "use client";
 
+import { ItemStatus } from "../inventory/inventory-ui";
 import { DataTable } from "../workspace/data-table";
 
 import { type FormEvent, useEffect, useState } from "react";
@@ -203,7 +204,11 @@ export function DirectoryView({
                       <td>{item.employeeNumber ?? item.code}</td>
                       <td>{item.displayName ?? item.name}</td>
                       {kind === "employees" && <td>{item.email}</td>}
-                      <td>{item.archivedAt ? "Archived" : "Active"}</td>
+                      <td>
+                        <ItemStatus
+                          value={item.archivedAt ? "Archived" : "Active"}
+                        />
+                      </td>
                       {canManage && (
                         <td>
                           {!item.archivedAt && (
@@ -246,7 +251,9 @@ export function DirectoryView({
             </div>
           </>
         ) : (
-          <p role="status">No directory records match these filters.</p>
+          <p role="status" className="module-empty">
+            No directory records match these filters.
+          </p>
         ))}
     </section>
   );

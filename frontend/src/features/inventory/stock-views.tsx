@@ -281,7 +281,9 @@ export function AssetRegister({
               </table>
             </DataTable>
           ) : (
-            <p role="status">No assets match these filters.</p>
+            <p role="status" className="module-empty">
+              No assets match these filters.
+            </p>
           )}
           <Pager result={result.data} move={setPage} />
         </>
@@ -518,7 +520,9 @@ export function StockBalances({ locations }: { locations: Location[] }) {
               </table>
             </DataTable>
           ) : (
-            <p role="status">No consumable balances match these filters.</p>
+            <p role="status" className="module-empty">
+              No consumable balances match these filters.
+            </p>
           )}
           <Pager result={result.data} move={setPage} />
         </>
