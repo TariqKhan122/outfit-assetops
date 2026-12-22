@@ -113,6 +113,13 @@ test("keeps the scoped asset register usable on a mobile viewport", async ({
     .getByRole("searchbox", { name: "Find an asset" })
     .fill("DEMO-LHR-0002");
   await page.getByRole("button", { name: "Apply filters" }).click();
+  const tableScroll = page.getByRole("region", { name: /scroll area/ });
+  await expect(tableScroll).toBeVisible();
+  await tableScroll.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect
+    .poll(() => tableScroll.evaluate((element) => element.scrollLeft))
+    .toBeGreaterThan(0);
   await page
     .getByRole("button", { name: "DEMO-LHR-0002", exact: true })
     .click();

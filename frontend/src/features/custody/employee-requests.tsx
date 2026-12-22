@@ -1,5 +1,7 @@
 "use client";
 
+import { DataTable } from "../workspace/data-table";
+
 import { useConfirmation } from "../workspace/confirmation";
 
 import Link from "next/link";
@@ -251,7 +253,7 @@ function RequestDetail({
           <dd>{dateLabel(request.desiredOn)}</dd>
         </div>
       </dl>
-      <div className="inventory-table">
+      <DataTable className="inventory-table">
         <table>
           <caption>Request and procurement progress</caption>
           <thead>
@@ -308,7 +310,7 @@ function RequestDetail({
             ))}
           </tbody>
         </table>
-      </div>
+      </DataTable>
       {active?.kind === "issue" && (
         <HandoverForm
           key={active.line.id}
@@ -587,7 +589,7 @@ export function EmployeeRequests({ employee }: { employee: boolean }) {
           {list?.data && (
             <>
               {list.data.items.length ? (
-                <div className="inventory-table">
+                <DataTable className="inventory-table">
                   <table>
                     <caption>Employee requests</caption>
                     <thead>
@@ -621,7 +623,7 @@ export function EmployeeRequests({ employee }: { employee: boolean }) {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </DataTable>
               ) : (
                 <p role="status">No employee requests match these filters.</p>
               )}

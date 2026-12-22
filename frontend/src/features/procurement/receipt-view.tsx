@@ -1,5 +1,7 @@
 "use client";
 
+import { DataTable } from "../workspace/data-table";
+
 import { useConfirmation } from "../workspace/confirmation";
 
 import { useState } from "react";
@@ -518,7 +520,7 @@ export function ReceiptView({ id, close }: { id: string; close: () => void }) {
               Export receipt CSV
             </a>
           </div>
-          <div className="inventory-table">
+          <DataTable className="inventory-table">
             <table>
               <caption>Receipt lines and remaining recorded quantities</caption>
               <thead>
@@ -566,7 +568,7 @@ export function ReceiptView({ id, close }: { id: string; close: () => void }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </DataTable>
           {receipt.corrections.length > 0 && (
             <section className="procurement-stack">
               <h3>Corrections</h3>

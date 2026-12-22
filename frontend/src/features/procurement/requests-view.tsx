@@ -1,5 +1,7 @@
 "use client";
 
+import { DataTable } from "../workspace/data-table";
+
 import { useState } from "react";
 import { sendJson } from "../identity/api-client";
 import {
@@ -208,7 +210,7 @@ function RequestDetail({
           <dd>{dateLabel(request.desiredOn)}</dd>
         </div>
       </dl>
-      <div className="inventory-table">
+      <DataTable className="inventory-table">
         <table>
           <caption>Requested items</caption>
           <thead>
@@ -238,7 +240,7 @@ function RequestDetail({
             ))}
           </tbody>
         </table>
-      </div>
+      </DataTable>
       {request.decisions.length > 0 && (
         <ul className="procurement-decisions">
           {request.decisions.map((decision) => (
@@ -416,7 +418,7 @@ export function RequestsView({ departments }: { departments: Department[] }) {
           {result?.data && (
             <>
               {result.data.items.length ? (
-                <div className="inventory-table">
+                <DataTable className="inventory-table">
                   <table>
                     <caption>Purchase requests</caption>
                     <thead>
@@ -448,7 +450,7 @@ export function RequestsView({ departments }: { departments: Department[] }) {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </DataTable>
               ) : (
                 <p role="status">No purchase requests match these filters.</p>
               )}

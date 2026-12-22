@@ -1,5 +1,7 @@
 "use client";
 
+import { DataTable } from "../workspace/data-table";
+
 import Link from "next/link";
 import { useState } from "react";
 import { sendJson } from "../identity/api-client";
@@ -385,7 +387,7 @@ export function ConsumablesView() {
       {listing?.data && (
         <>
           {listing.data.items.length ? (
-            <div className="inventory-table">
+            <DataTable className="inventory-table">
               <table>
                 <caption>Posted consumable issues</caption>
                 <thead>
@@ -433,7 +435,7 @@ export function ConsumablesView() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </DataTable>
           ) : (
             <p role="status">
               No consumable issues are visible for this account.

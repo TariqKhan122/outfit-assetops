@@ -8,7 +8,10 @@ export default async function StockControlPage() {
   if (!user) return null;
   return (
     <main id="main-content" tabIndex={-1} className="inventory-shell">
-      <h1>Stock control</h1>
+      <div className="workspace-heading">
+        <h1>Stock control</h1>
+        <p>Review transfers, count stock, and reconcile inventory movements.</p>
+      </div>
       <StockWorkspace user={user} />
     </main>
   );

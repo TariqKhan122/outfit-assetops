@@ -1,5 +1,7 @@
 "use client";
 
+import { DataTable } from "../workspace/data-table";
+
 import Image from "next/image";
 import { type FormEvent, useState } from "react";
 import { describeError, sendJson } from "../identity/api-client";
@@ -168,7 +170,9 @@ function AssetDetail({ id, close }: { id: string; close: () => void }) {
                     ))}
                   </ol>
                 ) : (
-                  <p>No visible history has been recorded for this asset.</p>
+                  <p className="module-empty">
+                    No visible history has been recorded for this asset.
+                  </p>
                 )}
                 <Pager result={events.data} move={setPage} />
               </>
@@ -237,7 +241,7 @@ export function AssetRegister({
       {result?.data && (
         <>
           {result.data.items.length ? (
-            <div className="inventory-table">
+            <DataTable className="inventory-table">
               <table>
                 <caption>Serialized assets</caption>
                 <thead>
@@ -275,7 +279,7 @@ export function AssetRegister({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </DataTable>
           ) : (
             <p role="status">No assets match these filters.</p>
           )}
@@ -450,7 +454,7 @@ export function StockBalances({ locations }: { locations: Location[] }) {
       {result?.data && (
         <>
           {result.data.items.length ? (
-            <div className="inventory-table">
+            <DataTable className="inventory-table">
               <table>
                 <caption>Consumable balances by location</caption>
                 <thead>
@@ -512,7 +516,7 @@ export function StockBalances({ locations }: { locations: Location[] }) {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </DataTable>
           ) : (
             <p role="status">No consumable balances match these filters.</p>
           )}

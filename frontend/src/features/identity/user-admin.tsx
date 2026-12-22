@@ -249,7 +249,7 @@ function GrantEditor({
 
 export function UserAdmin({ currentUserId }: { currentUserId: string }) {
   const confirm = useConfirmation();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
   const [listing, setListing] = useState<UserPage>();
@@ -345,6 +345,7 @@ export function UserAdmin({ currentUserId }: { currentUserId: string }) {
 
   return (
     <details
+      open={open}
       onToggle={(event) => {
         setOpen(event.currentTarget.open);
         if (!event.currentTarget.open) setAccess(undefined);
@@ -353,6 +354,11 @@ export function UserAdmin({ currentUserId }: { currentUserId: string }) {
       <summary>Manage user access</summary>
       {open && (
         <div className="management-panel">
+          {!listing && !error && (
+            <p role="status" className="loading-records">
+              Loading accounts…
+            </p>
+          )}
           {notice && <p role="status">{notice}</p>}
           {error && (
             <p role="alert" className="error-text">
@@ -399,7 +405,6 @@ export function UserAdmin({ currentUserId }: { currentUserId: string }) {
               </button>
             </form>
           )}
-          {!listing && !error && <p role="status">Loading accounts…</p>}
           {listing && (
             <ul className="account-list">
               {listing.items.map((user) => (

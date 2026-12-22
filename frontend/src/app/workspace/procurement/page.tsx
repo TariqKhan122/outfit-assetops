@@ -12,7 +12,10 @@ export default async function ProcurementPage() {
       tabIndex={-1}
       className="inventory-shell procurement-shell"
     >
-      <h1>Procurement and receiving</h1>
+      <div className="workspace-heading">
+        <h1>Procurement and receiving</h1>
+        <p>Review purchasing demand, open orders, and deliveries.</p>
+      </div>
       <ProcurementWorkspace grants={user.grants} />
     </main>
   );

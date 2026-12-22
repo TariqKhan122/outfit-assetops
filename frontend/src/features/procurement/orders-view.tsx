@@ -1,5 +1,7 @@
 "use client";
 
+import { DataTable } from "../workspace/data-table";
+
 import { useConfirmation } from "../workspace/confirmation";
 
 import { useState } from "react";
@@ -317,7 +319,7 @@ function OrderDetail({
       {order.exceptionReason && (
         <p>Exception reason: {order.exceptionReason}</p>
       )}
-      <div className="inventory-table">
+      <DataTable className="inventory-table">
         <table>
           <caption>Order lines</caption>
           <thead>
@@ -353,7 +355,7 @@ function OrderDetail({
             ))}
           </tbody>
         </table>
-      </div>
+      </DataTable>
       {order.decisions.length > 0 && (
         <ul className="procurement-decisions">
           {order.decisions.map((decision) => (
@@ -454,7 +456,7 @@ function OrderDetail({
             ))}
           </ul>
         ) : (
-          <p>No receipts have been posted.</p>
+          <p className="module-empty">No receipts have been posted.</p>
         )}
       </section>
       {order.canReadDocuments && (
@@ -599,7 +601,7 @@ export function OrdersView({ departments }: { departments: Department[] }) {
           {list?.data && (
             <>
               {list.data.items.length ? (
-                <div className="inventory-table">
+                <DataTable className="inventory-table">
                   <table>
                     <caption>Purchase orders</caption>
                     <thead>
@@ -637,7 +639,7 @@ export function OrdersView({ departments }: { departments: Department[] }) {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </DataTable>
               ) : (
                 <p role="status">No order records match these filters.</p>
               )}

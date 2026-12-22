@@ -8,7 +8,12 @@ export default async function Page() {
   if (!user) return null;
   return (
     <main id="main-content" tabIndex={-1} className="inventory-shell">
-      <h1>Maintenance and asset lifecycle</h1>
+      <div className="workspace-heading">
+        <h1>Maintenance and asset lifecycle</h1>
+        <p>
+          Track fault reports, repairs, inspections, and retirement decisions.
+        </p>
+      </div>
       <MaintenanceWorkspace user={user} />
     </main>
   );

@@ -1,5 +1,7 @@
 "use client";
 
+import { DataTable } from "../workspace/data-table";
+
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { describeError, sendJson } from "../identity/api-client";
@@ -126,7 +128,7 @@ function PurchaseTotals({ totals }: { totals: Money[] }) {
         accepted units and signed corrections.
       </p>
       {totals.length === 0 ? (
-        <p>No priced purchase entries are in scope.</p>
+        <p className="module-empty">No priced purchase entries are in scope.</p>
       ) : (
         <dl className="insights-metrics">
           {totals.map((row) => (
@@ -526,10 +528,12 @@ export function InsightsWorkspace({
               </form>
               <Feedback result={rows} />
               {rows?.data?.total === 0 && (
-                <p>No records match the current filters.</p>
+                <p className="module-empty">
+                  No records match the current filters.
+                </p>
               )}
               {!!rows?.data?.items.length && (
-                <div className="insights-table">
+                <DataTable className="insights-table">
                   <table>
                     <caption>{labels[chosen]}</caption>
                     <thead>
@@ -574,7 +578,7 @@ export function InsightsWorkspace({
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </DataTable>
               )}
               {chosen === "approvals" &&
                 rows?.data?.items.some(
@@ -675,7 +679,9 @@ export function InsightsWorkspace({
           </form>
           <Feedback result={audit} />
           {audit?.data?.total === 0 && (
-            <p>No audit events match the current filters.</p>
+            <p className="module-empty">
+              No audit events match the current filters.
+            </p>
           )}
           {audit?.data?.items.map((row) => (
             <article className="inventory-preview" key={row.id}>
@@ -727,7 +733,9 @@ export function InsightsWorkspace({
             </button>
           </div>
           <Feedback result={inbox} />
-          {inbox?.data?.total === 0 && <p>No notifications in this view.</p>}
+          {inbox?.data?.total === 0 && (
+            <p className="module-empty">No notifications in this view.</p>
+          )}
           {inbox?.data?.items.map((entry) => (
             <article className="inventory-preview" key={entry.id}>
               <h3>{messages[entry.type] ?? label(entry.type)}</h3>
@@ -765,7 +773,7 @@ export function InsightsWorkspace({
           <h2>Reminder runs</h2>
           <Feedback result={runs} />
           {runs?.data?.total === 0 && (
-            <p>No reminder runs have been recorded.</p>
+            <p className="module-empty">No reminder runs have been recorded.</p>
           )}
           {runs?.data?.items.map((run) => (
             <article className="inventory-preview" key={run.id}>

@@ -1,5 +1,7 @@
 "use client";
 
+import { DataTable } from "../workspace/data-table";
+
 import { useConfirmation } from "../workspace/confirmation";
 
 import { type FormEvent, useState } from "react";
@@ -272,7 +274,7 @@ function BatchReview({ batch, saved }: { batch: Batch; saved: () => void }) {
         <ItemStatus value={label(batch.status)} />
       </summary>
       <p>{batch.source}</p>
-      <div className="inventory-table">
+      <DataTable className="inventory-table">
         <table>
           <caption>Opening rows</caption>
           <thead>
@@ -294,7 +296,7 @@ function BatchReview({ batch, saved }: { batch: Batch; saved: () => void }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </DataTable>
       {batch.reviewNote && <p>Review note: {batch.reviewNote}</p>}
       {batch.status === "SUBMITTED" && batch.submittedBySelf && (
         <p>Awaiting independent approval.</p>

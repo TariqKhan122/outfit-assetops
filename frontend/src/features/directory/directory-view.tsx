@@ -1,5 +1,7 @@
 "use client";
 
+import { DataTable } from "../workspace/data-table";
+
 import { type FormEvent, useEffect, useState } from "react";
 
 import { describeError, requestJson } from "../identity/api-client";
@@ -77,7 +79,9 @@ export function DirectoryView({
 
   return (
     <section className="directory-section" aria-labelledby="directory-heading">
-      <h2 id="directory-heading">Directory</h2>
+      <h2 id="directory-heading">
+        {onlyLocations ? "Location records" : "Directory records"}
+      </h2>
       <form onSubmit={search} className="directory-filters">
         <label>
           Directory
@@ -156,16 +160,32 @@ export function DirectoryView({
           saved={() => refresh("Directory updated.")}
         />
       )}
-      {view.status === "loading" && <p role="status">Loading directory…</p>}
-      {view.status === "error" && (
-        <p role="alert" className="error-text">
-          {view.message}
+      {view.status === "loading" && (
+        <p role="status" className="loading-records">
+          Loading directory…
         </p>
+      )}
+      {view.status === "error" && (
+        <div>
+          <p role="alert" className="error-text">
+            {view.message}
+          </p>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              setView({ status: "loading" });
+              setRetry((value) => value + 1);
+            }}
+          >
+            Retry directory
+          </button>
+        </div>
       )}
       {view.status === "ready" &&
         (view.list.items.length ? (
           <>
-            <div className="directory-table">
+            <DataTable className="directory-table">
               <table>
                 <caption>Directory records</caption>
                 <thead>
@@ -204,7 +224,7 @@ export function DirectoryView({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </DataTable>
             <div className="account-summary">
               <button
                 type="button"

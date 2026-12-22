@@ -1496,3 +1496,130 @@ summary {
 .confirmation-actions button:hover {
   box-shadow: inset 0 0 0 2px rgb(20 41 35 / 19%);
 }
+
+.workspace-heading {
+  display: grid;
+  gap: 0.4rem;
+}
+.workspace-heading p {
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+.account-security {
+  max-width: 42rem;
+}
+.data-table {
+  min-width: 0;
+  max-width: 100%;
+}
+.data-table > [role="region"] {
+  overscroll-behavior-x: contain;
+}
+.data-table :is(td, th) {
+  overflow-wrap: anywhere;
+}
+.table-scroll-hint {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+  margin: 0 0 0.4rem;
+}
+:is(.inventory-section, .account-panel)
+  > [role="status"]:not(.loading-records) {
+  border-inline-start: 3px solid #64a991;
+  background: #edf7f2;
+  color: #174e3d;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.45rem;
+  overflow-wrap: anywhere;
+}
+.loading-records {
+  position: relative;
+  min-height: 5.75rem;
+}
+.loading-records::after {
+  content: "";
+  display: block;
+  max-width: 30rem;
+  height: 1.8rem;
+  margin-top: 0.65rem;
+  background: repeating-linear-gradient(
+    to bottom,
+    #deebe5 0 0.52rem,
+    transparent 0.52rem 0.94rem
+  );
+  border-radius: 0.25rem;
+}
+.module-empty {
+  color: var(--color-muted);
+  padding: 0.85rem;
+  border: 1px dashed #b7cbc2;
+  border-radius: 0.65rem;
+  background: var(--surface-muted);
+}
+.dashboard-queue {
+  display: grid;
+  gap: 0.35rem;
+}
+.dashboard-queue a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.65rem;
+  border-bottom: 1px solid var(--color-line);
+  font-weight: 600;
+}
+.dashboard-queue a:hover {
+  background: var(--surface-muted);
+}
+.dashboard-queue svg {
+  color: var(--color-brand);
+}
+.dashboard-queue .inventory-status {
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-section-description {
+  color: var(--color-muted);
+  font-size: 0.86rem;
+}
+.dashboard-hero .dashboard-role {
+  color: #b6efd3;
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  margin: 0 0 0.5rem;
+}
+@media (max-width: 50rem) {
+  :is(.inventory-filters, .directory-filters, .inventory-form) > label {
+    flex: 1 1 min(100%, 10rem);
+  }
+  :is(.inventory-filters, .directory-filters, .inventory-form)
+    > label
+    :is(input, select, textarea) {
+    width: 100%;
+  }
+  .data-table :is(td, th) {
+    min-width: 6.5rem;
+  }
+  .data-table :is(td, th):has(button) {
+    min-width: 8rem;
+  }
+  .data-table td button {
+    max-width: 100%;
+    white-space: normal;
+  }
+  .catalog-records :is(thead th, tbody th):first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    min-width: 7rem;
+    max-width: 9rem;
+    box-shadow: 1px 0 var(--color-line);
+  }
+  .catalog-records tbody th:first-child {
+    background: var(--color-surface);
+  }
+  .catalog-records :is(th, td):nth-child(2) {
+    min-width: 10rem;
+  }
+}

@@ -17,7 +17,10 @@ test("signs in through the web session boundary and protects directory access on
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/workspace$/);
-  await expect(page.getByRole("heading", { name: "Directory" })).toBeVisible();
+  await page.getByRole("link", { name: "Directory", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Directory", exact: true }).first(),
+  ).toBeVisible();
   await page.getByRole("searchbox").fill("FIC-1003");
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(
@@ -64,7 +67,7 @@ test("signs in through the web session boundary and protects directory access on
     page.getByRole("cell", { name: `Fixture ${code}`, exact: true }),
   ).toHaveCount(0);
 
-  await page.getByText("Manage user access", { exact: true }).click();
+  await page.getByRole("link", { name: "User access", exact: true }).click();
   await page
     .getByLabel("Account email")
     .fill(`e2e-${randomUUID()}@example.test`);

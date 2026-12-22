@@ -1,5 +1,7 @@
 "use client";
 
+import { DataTable } from "../workspace/data-table";
+
 import { useConfirmation } from "../workspace/confirmation";
 
 import { type FormEvent, useState } from "react";
@@ -441,7 +443,7 @@ export function CatalogView({
       {result?.data && (
         <>
           {result.data.items.length ? (
-            <div className="inventory-table">
+            <DataTable className="inventory-table catalog-records">
               <table>
                 <caption>{label(kind)}</caption>
                 <thead>
@@ -543,7 +545,7 @@ export function CatalogView({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </DataTable>
           ) : (
             <p role="status">No {kind} match these filters.</p>
           )}

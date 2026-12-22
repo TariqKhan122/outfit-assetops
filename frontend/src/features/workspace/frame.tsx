@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, useRef, useState } from "react";
 import { SignOut } from "../identity/session-form";
 import type { Identity } from "../identity/session";
+import { canManageAccess, canViewDirectory } from "./account-policy";
 import { ConfirmationProvider } from "./confirmation";
 import { BrandMark, WorkspaceIcon } from "./icons";
 
@@ -19,6 +20,9 @@ const roleNames: Record<string, string> = {
 };
 
 const navigation = [
+  { path: "/directory", title: "Directory", icon: "profile" },
+  { path: "/access", title: "User access", icon: "orders" },
+  { path: "/account", title: "Account settings", icon: "profile" },
   { path: "", title: "Workspace", icon: "home" },
   {
     path: "/inventory",
@@ -71,7 +75,10 @@ export function WorkspaceFrame({
       role,
     ),
   );
-  const visible = navigation.filter(({ icon }) => {
+  const visible = navigation.filter(({ icon, path }) => {
+    if (path === "/directory") return canViewDirectory(user);
+    if (path === "/access") return canManageAccess(user);
+    if (path === "/account") return false;
     if (icon === "stock") return canStock;
     if (icon === "maintenance") return canMaintain;
     return icon === "home" || icon === "insights" || roles.length > 0;
@@ -115,34 +122,38 @@ export function WorkspaceFrame({
           </span>
         </Link>
         <nav aria-label="Workspace modules">
-          {["Workspace", "Operations", "Reporting"].map((group, index) => {
-            const items = visible.filter(({ icon }) =>
-              index === 0
-                ? icon === "home"
-                : index === 2
-                  ? icon === "insights"
-                  : icon !== "home" && icon !== "insights",
-            );
-            if (!items.length) return null;
-            return (
-              <div className="rail-group" key={group}>
-                <p>{group}</p>
-                {items.map(({ path, title, icon, label }) => (
-                  <Link
-                    key={path}
-                    href={"/workspace" + path}
-                    aria-label={label ?? title}
-                    title={title}
-                    aria-current={active?.path === path ? "page" : undefined}
-                    onClick={() => setOpen(false)}
-                  >
-                    <WorkspaceIcon name={icon} />
-                    <span>{title}</span>
-                  </Link>
-                ))}
-              </div>
-            );
-          })}
+          {["Workspace", "Operations", "Reporting", "Administration"].map(
+            (group, index) => {
+              const items = visible.filter(({ icon, path }) => {
+                const administrative = ["/directory", "/access"].includes(path);
+                if (index === 0) return icon === "home";
+                if (index === 2) return icon === "insights";
+                if (index === 3) return administrative;
+                return (
+                  !administrative && icon !== "home" && icon !== "insights"
+                );
+              });
+              if (!items.length) return null;
+              return (
+                <div className="rail-group" key={group}>
+                  <p>{group}</p>
+                  {items.map(({ path, title, icon, label }) => (
+                    <Link
+                      key={path}
+                      href={"/workspace" + path}
+                      aria-label={label ?? title}
+                      title={title}
+                      aria-current={active?.path === path ? "page" : undefined}
+                      onClick={() => setOpen(false)}
+                    >
+                      <WorkspaceIcon name={icon} />
+                      <span>{title}</span>
+                    </Link>
+                  ))}
+                </div>
+              );
+            },
+          )}
         </nav>
       </aside>
       <div className="workspace-content">
@@ -215,7 +226,7 @@ export function WorkspaceFrame({
                   : "No role assigned"}
               </span>
               <Link
-                href="/workspace#account-settings"
+                href="/workspace/account"
                 onClick={() => {
                   if (profile.current) profile.current.open = false;
                 }}

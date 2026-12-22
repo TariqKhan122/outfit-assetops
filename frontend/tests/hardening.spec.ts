@@ -9,6 +9,9 @@ const workspaces = [
   ["/workspace/stock-control", "Stock control"],
   ["/workspace/maintenance", "Maintenance and asset lifecycle"],
   ["/workspace/insights", "Insights"],
+  ["/workspace/directory", "Directory"],
+  ["/workspace/access", "User access"],
+  ["/workspace/account", "Account settings"],
 ] as const;
 
 test("keeps every workspace usable across browser profiles with keyboard navigation and accessible markup", async ({
@@ -39,7 +42,7 @@ test("keeps every workspace usable across browser profiles with keyboard navigat
   for (const [path, title] of workspaces) {
     await page.goto(path);
     await expect(
-      page.getByRole("heading", { name: title, exact: true }),
+      page.getByRole("heading", { name: title, exact: true, level: 1 }),
     ).toBeVisible();
     await expect(page).toHaveTitle(new RegExp(title, "i"));
     const widths = await page.evaluate(() => ({

@@ -8,7 +8,13 @@ export default async function CustodyPage() {
   if (!user) return null;
   return (
     <main id="main-content" tabIndex={-1} className="inventory-shell">
-      <h1>Employee requests and custody</h1>
+      <div className="workspace-heading">
+        <h1>Employee requests and custody</h1>
+        <p>
+          Follow employee requests, issued equipment, acknowledgments, and
+          returns.
+        </p>
+      </div>
       <CustodyWorkspace user={user} />
     </main>
   );

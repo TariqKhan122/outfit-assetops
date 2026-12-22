@@ -17,7 +17,10 @@ export default async function Page({
       tabIndex={-1}
       className="inventory-shell insights-shell"
     >
-      <h1>Insights</h1>
+      <div className="workspace-heading">
+        <h1>Insights</h1>
+        <p>Explore scoped reports, notifications, and operational history.</p>
+      </div>
       <InsightsWorkspace
         key={String(query.metric ?? query.view ?? "")}
         user={user}
