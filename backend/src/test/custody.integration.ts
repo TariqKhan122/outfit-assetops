@@ -32,6 +32,8 @@ let inventoryCookie: string;
 let restrictedCookie: string;
 let managerCookie: string;
 let buyerCookie: string;
+let hrCookie: string;
+let otherHrCookie: string;
 let issued: { id: string; employeeId: string; movementId: string };
 
 function request(
@@ -172,6 +174,12 @@ before(async () => {
     },
   ]);
   const manager = await user("manager", [{ code: "MANAGER", site: siteId }]);
+  const hr = await user("hr", [
+    { code: "HR", site: siteId, department: departmentB },
+  ]);
+  const otherHr = await user("other-hr", [
+    { code: "HR", site: siteId, department: departmentA },
+  ]);
   const buyer = await user("buyer", [{ code: "PROCUREMENT", site: siteId }]);
   const visitor = await user("foreign", [
     { code: "INVENTORY", site: foreign.id },
@@ -236,9 +244,11 @@ before(async () => {
     managerCookie,
     buyerCookie,
     visitorCookie,
+    hrCookie,
+    otherHrCookie,
   ] = await Promise.all(
-    [author, issuer, limited, manager, buyer, visitor].map(({ email }) =>
-      login(email),
+    [author, issuer, limited, manager, buyer, visitor, hr, otherHr].map(
+      ({ email }) => login(email),
     ),
   );
 });
@@ -430,9 +440,11 @@ test("approves an unused consumable return once and links its positive movement 
   );
 });
 
-test("links a shortage to approved purchasing and reconciles two partial receipts and fulfillments", async () => {
+test("routes an HR shortage to independent purchasing and reconciles two partial receipts and fulfillments", async () => {
   const draft = {
     reason: "Ten replacement ink units",
+    priority: "HIGH",
+    notes: "Needed for scheduled onboarding.",
     desiredOn: "2027-01-15",
     lines: [{ itemId: scarce, quantity: 10 }],
   };
@@ -464,6 +476,9 @@ test("links a shortage to approved purchasing and reconciles two partial receipt
   );
   const id = requisition.id;
   const line = requisition.lines[0].id;
+  assert.equal(requisition.priority, "HIGH");
+  assert.equal(requisition.notes, draft.notes);
+  await call(`/custody/requests/${id}`, hrCookie, "GET", undefined, 404);
   await call(
     `/custody/requests/${id}/actions`,
     employeeCookie,
@@ -479,9 +494,38 @@ test("links a shortage to approved purchasing and reconciles two partial receipt
     403,
   );
   await call(`/custody/requests/${id}`, visitorCookie, "GET", undefined, 404);
+  await call(`/custody/requests/${id}`, otherHrCookie, "GET", undefined, 404);
+  await call("/custody/hr-overview", employeeCookie, "GET", undefined, 403);
+  const hrQueue = await call(
+    "/custody/hr-overview",
+    hrCookie,
+    "GET",
+    undefined,
+    200,
+  );
+  assert.ok(hrQueue.review > 0);
+  const stockPath = `/custody/requests/${id}/availability?lineId=${line}&locationId=${locationId}`;
+  assert.equal(
+    (await call(stockPath, hrCookie, "GET", undefined, 200)).available,
+    0,
+  );
+  await call(stockPath, otherHrCookie, "GET", undefined, 404);
+  const hrInbox = await call(
+    "/insights/inbox",
+    hrCookie,
+    "GET",
+    undefined,
+    200,
+  );
+  assert.ok(
+    hrInbox.items.some(
+      (item: { resourceId: string; type: string }) =>
+        item.resourceId === id && item.type === "RESOURCE_REQUEST_SUBMITTED",
+    ),
+  );
   await call(
     `/custody/requests/${id}/actions`,
-    managerCookie,
+    hrCookie,
     "POST",
     { action: "APPROVE", reason: "Confirmed need" },
     200,
@@ -494,18 +538,25 @@ test("links a shortage to approved purchasing and reconciles two partial receipt
   };
   const purchase = await call(
     `/custody/requests/${id}/procure`,
-    inventoryCookie,
+    hrCookie,
     "POST",
     shortcut,
     201,
   );
   await call(
     `/custody/requests/${id}/procure`,
-    inventoryCookie,
+    hrCookie,
     "POST",
     shortcut,
     409,
   );
+  const hrPurchaseApproval = await request(
+    `/procurement/requests/${purchase.id}/review`,
+    hrCookie,
+    "POST",
+    { decision: "APPROVED", reason: "Unauthorized purchase review" },
+  );
+  assert.ok([403, 404].includes(hrPurchaseApproval.status));
   const approved = await call(
     `/procurement/requests/${purchase.id}/review`,
     managerCookie,
@@ -571,9 +622,34 @@ test("links a shortage to approved purchasing and reconciles two partial receipt
       },
       201,
     );
+    assert.equal(
+      (await call(stockPath, hrCookie, "GET", undefined, 200)).available,
+      quantity,
+    );
+    const overview = await call(
+      "/custody/hr-overview",
+      hrCookie,
+      "GET",
+      undefined,
+      200,
+    );
+    assert.ok(overview.received > 0);
+    const receiptInbox = await call(
+      "/insights/inbox",
+      hrCookie,
+      "GET",
+      undefined,
+      200,
+    );
+    assert.ok(
+      receiptInbox.items.some(
+        (item: { resourceId: string; type: string }) =>
+          item.resourceId === id && item.type === "RESOURCE_REQUEST_RECEIVED",
+      ),
+    );
     await call(
       `/custody/requests/${id}/fulfill`,
-      inventoryCookie,
+      hrCookie,
       "POST",
       {
         operationKey: randomUUID(),
@@ -606,6 +682,31 @@ test("links a shortage to approved purchasing and reconciles two partial receipt
     [10, 10, 10, 6, 6, 4],
   );
   const full = await receiveAndFulfill(4, "B");
+  const employeeInbox = await call(
+    "/insights/inbox",
+    employeeCookie,
+    "GET",
+    undefined,
+    200,
+  );
+  assert.ok(
+    employeeInbox.items.some(
+      (item: { resourceId: string; type: string }) =>
+        item.resourceId === id && item.type === "RESOURCE_REQUEST_APPROVED",
+    ),
+  );
+  assert.ok(
+    employeeInbox.items.some(
+      (item: { resourceId: string; type: string }) =>
+        item.resourceId === id && item.type === "RESOURCE_REQUEST_HANDOVER",
+    ),
+  );
+  assert.equal(
+    await db.auditEvent.count({
+      where: { entityId: id, action: "EMPLOYEE_REQUEST_APPROVED" },
+    }),
+    1,
+  );
   assert.equal(full.status, "FULFILLED");
   assert.deepEqual(
     [full.lines[0].received, full.lines[0].fulfilled, full.lines[0].pending],
@@ -894,6 +995,122 @@ test("allows only one serialized assignment and preserves acknowledgment and dam
   assert.equal(
     (await db.asset.findUniqueOrThrow({ where: { id: assetId } })).state,
     "QUARANTINED",
+  );
+});
+
+test("restricted HR requests support rejection, serialized concurrency and employee acknowledgment", async () => {
+  const unit = await db.asset.create({
+    data: {
+      itemId: serialized,
+      locationId,
+      tag: `HR-ASSET-${code}`,
+      state: "IN_STOCK",
+      condition: "GOOD",
+    },
+  });
+  const submit = async (reason: string) => {
+    const draft = await call(
+      "/custody/requests",
+      employeeCookie,
+      "POST",
+      {
+        reason,
+        desiredOn: "2027-01-15",
+        lines: [{ itemId: serialized, quantity: 1 }],
+      },
+      201,
+    );
+    assert.equal(draft.priority, "STANDARD");
+    await call(
+      `/custody/requests/${draft.id}/actions`,
+      employeeCookie,
+      "POST",
+      { action: "SUBMIT" },
+      200,
+    );
+    return draft;
+  };
+  const rejected = await submit("Duplicate workstation equipment request");
+  await call(
+    `/custody/requests/${rejected.id}/actions`,
+    hrCookie,
+    "POST",
+    { action: "REJECT", reason: "Existing workstation allocation is adequate" },
+    200,
+  );
+  const inbox = await call(
+    "/insights/inbox",
+    employeeCookie,
+    "GET",
+    undefined,
+    200,
+  );
+  assert.ok(
+    inbox.items.some(
+      (item: { resourceId: string; type: string }) =>
+        item.resourceId === rejected.id &&
+        item.type === "RESOURCE_REQUEST_REJECTED",
+    ),
+  );
+
+  const eligible = await submit("One serialized unit for onboarding");
+  await call(
+    `/custody/requests/${eligible.id}/actions`,
+    hrCookie,
+    "POST",
+    { action: "APPROVE", reason: "Onboarding equipment verified" },
+    200,
+  );
+  const body = {
+    operationKey: randomUUID(),
+    lineId: eligible.lines[0].id,
+    assetId: unit.id,
+    employeeId: employeeB,
+    itemId: serialized,
+    locationId,
+    quantity: 1,
+    reason: "Verified handover",
+  };
+  await call("/custody/direct-issue", hrCookie, "POST", body, 404);
+  const availability = await call(
+    `/custody/requests/${eligible.id}/availability?lineId=${body.lineId}&locationId=${locationId}`,
+    hrCookie,
+    "GET",
+    undefined,
+    200,
+  );
+  assert.ok(
+    availability.items.some((item: { id: string }) => item.id === unit.id),
+  );
+  const path = `/custody/requests/${eligible.id}/fulfill`;
+  const results = await Promise.all([
+    request(path, hrCookie, "POST", body),
+    request(path, hrCookie, "POST", { ...body, operationKey: randomUUID() }),
+  ]);
+  assert.deepEqual(results.map((result) => result.status).sort(), [201, 409]);
+  const accepted = await results
+    .find((result) => result.status === 201)!
+    .json();
+  await call(
+    `/custody/assignments/${accepted.assignmentId}/acknowledge`,
+    hrCookie,
+    "POST",
+    {},
+    404,
+  );
+  await call(
+    `/custody/assignments/${accepted.assignmentId}/acknowledge`,
+    employeeCookie,
+    "POST",
+    {},
+    200,
+  );
+  assert.ok(
+    (
+      await db.assignment.findUniqueOrThrow({
+        where: { id: accepted.assignmentId },
+      })
+    ).acknowledgedAt,
   );
 });
 

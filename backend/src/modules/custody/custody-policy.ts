@@ -11,6 +11,9 @@ export const custodyReaders = [
   "IT",
 ] as const;
 
+export const requestReviewers = ["MANAGER", "HR"] as const;
+export const requestFulfillers = ["INVENTORY", "HR"] as const;
+
 export function ownEmployee(actor: Principal, employeeId: string | null) {
   return Boolean(
     employeeId &&
@@ -39,16 +42,22 @@ export function requestScope(
   actor: Principal,
 ): Prisma.EmployeeRequestWhereInput {
   if (isGlobalAdmin(actor)) return {};
-  return {
-    OR: [
-      ...(ownEmployee(actor, actor.employeeId)
-        ? [{ requesterId: actor.employeeId ?? undefined }]
-        : []),
-      ...directoryDepartments(actor, custodyReaders).map((department) => ({
-        department,
-      })),
-    ],
-  };
+  const branches: Prisma.EmployeeRequestWhereInput[] = [
+    ...(ownEmployee(actor, actor.employeeId)
+      ? [{ requesterId: actor.employeeId ?? undefined }]
+      : []),
+    ...directoryDepartments(actor, custodyReaders).map((department) => ({
+      department,
+    })),
+    ...directoryDepartments(
+      { ...actor, grants: actor.grants.filter((grant) => !grant.locationId) },
+      ["HR"],
+    ).map((department) => ({
+      department,
+      status: { not: "DRAFT" as const },
+    })),
+  ];
+  return branches.length ? { OR: branches } : { id: { in: [] } };
 }
 
 export function assignmentScope(actor: Principal): Prisma.AssignmentWhereInput {
@@ -95,7 +104,7 @@ export function assignmentScope(actor: Principal): Prisma.AssignmentWhereInput {
   );
   if (ownEmployee(actor, actor.employeeId))
     grants.push({ employeeId: actor.employeeId ?? undefined });
-  return { OR: grants };
+  return grants.length ? { OR: grants } : { id: { in: [] } };
 }
 
 export function fulfillmentScope(
@@ -122,15 +131,16 @@ export function fulfillmentScope(
   );
   if (ownEmployee(actor, actor.employeeId))
     grants.push({ employeeId: actor.employeeId ?? undefined });
-  return { OR: grants };
+  return grants.length ? { OR: grants } : { id: { in: [] } };
 }
 
 export function requireInventoryHandover(
   actor: Principal,
   scope: { siteId: string; locationId: string; departmentId: string },
+  requestBound = false,
 ) {
-  if (!hasGrant(actor, ["INVENTORY"], scope))
+  if (!hasGrant(actor, requestBound ? requestFulfillers : ["INVENTORY"], scope))
     throw new ForbiddenException(
-      "This operation requires inventory authority for both the source location and employee department.",
+      "This handover is outside your authority for the request, department, or source location.",
     );
 }

@@ -8,7 +8,7 @@ import {
 } from "@nestjs/common";
 import { Database } from "../../database/database";
 import { Prisma } from "../../generated/prisma/client";
-import { RequestStatus } from "../../generated/prisma/enums";
+import { RequestPriority, RequestStatus } from "../../generated/prisma/enums";
 import { record, text, uuid } from "../auth/input";
 import { isGlobalAdmin, type Principal } from "../auth/policy";
 import { pagination } from "../inventory/catalog-policy";
@@ -26,7 +26,11 @@ import {
   ownEmployee,
   requestScope,
   requireInventoryHandover,
+  requestReviewers,
+  requestFulfillers,
 } from "./custody-policy";
+
+import { notifyResourceRequest } from "./request-notifications";
 
 export const requestDetails = {
   department: { select: { id: true, name: true, siteId: true } },
@@ -59,6 +63,13 @@ export const requestDetails = {
           quantity: true,
           createdAt: true,
           sourceLocation: { select: { id: true, siteId: true, name: true } },
+          assignment: {
+            select: {
+              acknowledgedAt: true,
+              closedAt: true,
+              asset: { select: { tag: true } },
+            },
+          },
         },
         orderBy: { createdAt: "asc" },
       },
@@ -95,11 +106,11 @@ export async function lockRequest(tx: Tx, id: string) {
 function serialize(request: RequestRecord, actor: Principal) {
   const { requestLineByRequest, approvalByRequest, ...fields } = request;
   const isOwner = ownEmployee(actor, request.requesterId);
-  const manager = hasGrant(actor, ["MANAGER"], {
+  const manager = hasGrant(actor, requestReviewers, {
     siteId: request.department.siteId,
     departmentId: request.departmentId,
   });
-  const inventory = directoryDepartments(actor, ["INVENTORY"]).some(
+  const inventory = directoryDepartments(actor, requestFulfillers).some(
     (grant) =>
       grant.siteId === request.department.siteId &&
       (!grant.id || grant.id === request.departmentId),
@@ -109,9 +120,10 @@ function serialize(request: RequestRecord, actor: Principal) {
     isOwner,
     canReview:
       manager &&
-      !isOwner &&
+      actor.employeeId !== request.requesterId &&
       actor.id !== request.createdById &&
       request.status === "SUBMITTED",
+    canCheckStock: (manager || inventory) && request.status !== "DRAFT",
     canFulfill:
       inventory && openRequest(request.status) && !request.requester.archivedAt,
     decisions: approvalByRequest,
@@ -157,26 +169,185 @@ function serialize(request: RequestRecord, actor: Principal) {
             ({ sourceLocation }) =>
               isOwner ||
               isGlobalAdmin(actor) ||
-              hasGrant(actor, ["MANAGER", "AUDITOR", "INVENTORY"], {
+              hasGrant(actor, ["MANAGER", "AUDITOR", "INVENTORY", "HR"], {
                 siteId: sourceLocation.siteId,
                 departmentId: request.departmentId,
                 locationId: sourceLocation.id,
               }),
           )
-          .map(({ id, quantity, createdAt, sourceLocation }) => ({
+          .map(({ id, quantity, createdAt, sourceLocation, assignment }) => ({
             id,
             quantity,
             createdAt,
             location: sourceLocation.name,
+            assignment,
           })),
       };
     }),
   };
 }
 
+const linkedReceipt: Prisma.PurchaseRequestLineWhereInput = {
+  purchaseOrderLineByRequestLine: {
+    some: { receiptLineByOrderLine: { some: { accepted: { gt: 0 } } } },
+  },
+};
+
+function requestQueue(
+  queue: "FULFILL" | "PROCUREMENT" | "RECEIVED",
+): Prisma.EmployeeRequestWhereInput {
+  return {
+    status: { in: ["APPROVED", "PARTIALLY_FULFILLED"] },
+    ...(queue === "FULFILL"
+      ? {}
+      : {
+          requestLineByRequest: {
+            some: {
+              purchaseRequestLineByEmployeeRequestLine: {
+                some:
+                  queue === "RECEIVED"
+                    ? linkedReceipt
+                    : {
+                        request: { status: { in: ["SUBMITTED", "APPROVED"] } },
+                      },
+              },
+            },
+          },
+        }),
+  };
+}
+
+function availableAssets(
+  itemId: string,
+  locationId: string,
+): Prisma.AssetWhereInput {
+  return {
+    itemId,
+    locationId,
+    state: "IN_STOCK",
+    condition: { notIn: ["DAMAGED", "UNSERVICEABLE"] },
+  };
+}
+
+async function availableStock(
+  tx: Tx,
+  line: { itemId: string; item: { tracking: string } },
+  locationId: string,
+) {
+  if (line.item.tracking === "SERIALIZED")
+    return tx.asset.count({ where: availableAssets(line.itemId, locationId) });
+  return (
+    (
+      await tx.stockBalance.findUnique({
+        where: { itemId_locationId: { itemId: line.itemId, locationId } },
+        select: { quantity: true },
+      })
+    )?.quantity ?? 0
+  );
+}
+
 @Injectable()
 export class EmployeeRequestService {
   constructor(private readonly database: Database) {}
+
+  async overview(actor: Principal) {
+    if (!actor.grants.some((grant) => grant.role.code === "HR" && grant.siteId))
+      throw new ForbiddenException("An HR grant is required.");
+    const scoped = requestScope({
+      ...actor,
+      grants: actor.grants.filter((grant) => grant.role.code === "HR"),
+    });
+    const queries: Prisma.EmployeeRequestWhereInput[] = [
+      { status: "SUBMITTED" },
+      requestQueue("FULFILL"),
+      requestQueue("PROCUREMENT"),
+      requestQueue("RECEIVED"),
+      { status: "FULFILLED" },
+    ];
+    const [review, fulfillment, procurement, received, fulfilled] =
+      await this.database.client.$transaction(
+        queries.map((query) =>
+          this.database.client.employeeRequest.count({
+            where: { AND: [scoped, query] },
+          }),
+        ),
+        { isolationLevel: "RepeatableRead" },
+      );
+    return { review, fulfillment, procurement, received, fulfilled };
+  }
+
+  async availability(
+    actor: Principal,
+    id: string,
+    input: Record<string, unknown>,
+  ) {
+    const lineId = uuid(input.lineId, "request line");
+    const locationId = uuid(input.locationId, "location");
+    const { page, pageSize, skip, take } = pagination(input);
+    return this.database.client.$transaction(
+      async (tx) => {
+        const line = await tx.requestLine.findFirst({
+          where: {
+            id: lineId,
+            requestId: id,
+            request: {
+              AND: [requestScope(actor), { status: { not: "DRAFT" } }],
+            },
+          },
+          include: {
+            item: { include: { category: true } },
+            request: { include: { department: true } },
+          },
+        });
+        if (!line) throw new NotFoundException("Request line not found.");
+        const scope = {
+          siteId: line.request.department.siteId,
+          departmentId: line.request.departmentId,
+          locationId,
+        };
+        if (!hasGrant(actor, ["INVENTORY", "MANAGER", "HR"], scope))
+          throw new ForbiddenException(
+            "Stock availability is outside your scope.",
+          );
+        if (
+          !(await tx.location.findFirst({
+            where: {
+              id: locationId,
+              siteId: scope.siteId,
+              archivedAt: null,
+              site: { archivedAt: null },
+            },
+          }))
+        )
+          throw new NotFoundException("Storage location not found.");
+        const available =
+          line.item.archivedAt || line.item.category.archivedAt
+            ? 0
+            : await availableStock(tx, line, locationId);
+        const items =
+          available &&
+          line.item.tracking === "SERIALIZED" &&
+          openRequest(line.request.status) &&
+          hasGrant(actor, requestFulfillers, scope)
+            ? await tx.asset.findMany({
+                where: availableAssets(line.itemId, locationId),
+                skip,
+                take,
+                orderBy: { tag: "asc" },
+                select: { id: true, tag: true },
+              })
+            : [];
+        return {
+          available,
+          items,
+          total: items.length ? available : 0,
+          page,
+          pageSize,
+        };
+      },
+      { isolationLevel: "RepeatableRead" },
+    );
+  }
 
   async list(actor: Principal, query: Record<string, unknown>) {
     const { page, pageSize, skip, take } = pagination(query);
@@ -185,12 +356,24 @@ export class EmployeeRequestService {
       Object.values(RequestStatus),
       "request status",
     );
+    const priority = enumFilter(
+      query.priority,
+      Object.values(RequestPriority),
+      "priority",
+    );
+    const queue = enumFilter(
+      query.queue,
+      ["FULFILL", "PROCUREMENT", "RECEIVED"] as const,
+      "request queue",
+    );
     const q = query.q ? text(query.q, "search", 120) : null;
     const where: Prisma.EmployeeRequestWhereInput = {
       AND: [
         requestScope(actor),
+        ...(queue ? [requestQueue(queue)] : []),
         {
           status,
+          priority,
           ...(q
             ? {
                 OR: [
@@ -220,7 +403,11 @@ export class EmployeeRequestService {
           include: requestDetails,
           skip,
           take,
-          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          orderBy: [
+            ...(status === "SUBMITTED" ? [{ priority: "desc" as const }] : []),
+            { createdAt: "desc" },
+            { id: "desc" },
+          ],
         }),
         this.database.client.employeeRequest.count({ where }),
       ],
@@ -240,13 +427,30 @@ export class EmployeeRequestService {
       include: requestDetails,
     });
     if (!request) throw new NotFoundException("Employee request not found.");
-    return serialize(request, actor);
+    const history = await this.database.client.auditEvent.findMany({
+      where: { entityType: "EmployeeRequest", entityId: id },
+      orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+      take: 25,
+      select: { id: true, action: true, occurredAt: true },
+    });
+    return { ...serialize(request, actor), history };
   }
 
   async save(actor: Principal, input: unknown, id?: string) {
     const body = record(input);
     const reason = text(body.reason, "purpose", 600);
     const desiredOn = dateOnly(body.desiredOn, "desired date", true);
+    const priority = enumFilter(
+      body.priority,
+      Object.values(RequestPriority),
+      "priority",
+    );
+    const notes =
+      body.notes === undefined
+        ? undefined
+        : body.notes === null || body.notes === ""
+          ? null
+          : text(body.notes, "notes", 1000);
     const lines = lineRecords(body.lines).map((row) => ({
       itemId: uuid(row.itemId, "item"),
       requested: integer(row.quantity, "quantity", 1),
@@ -302,6 +506,8 @@ export class EmployeeRequestService {
         }
         const fields = {
           reason,
+          priority,
+          notes,
           desiredOn,
           requestLineByRequest: { create: lines },
         };
@@ -384,12 +590,12 @@ export class EmployeeRequestService {
           : "CANCELLED";
       } else {
         if (
-          !hasGrant(actor, ["MANAGER"], scope) ||
-          owner ||
+          !hasGrant(actor, requestReviewers, scope) ||
+          actor.employeeId === request.requesterId ||
           request.createdById === actor.id
         )
           throw new ForbiddenException(
-            "An independent departmental manager is required.",
+            "An independent scoped manager or HR reviewer is required.",
           );
         if (request.status !== "SUBMITTED" || !request.createdById)
           throw new ConflictException(
@@ -467,6 +673,17 @@ export class EmployeeRequestService {
           entityId: id,
         },
       });
+      if (
+        status === "SUBMITTED" ||
+        status === "APPROVED" ||
+        status === "REJECTED"
+      )
+        await notifyResourceRequest(
+          tx,
+          { ...scope, id, requesterId: request.requesterId },
+          `RESOURCE_REQUEST_${status}`,
+          id,
+        );
       return serialize(result, actor);
     });
   }
@@ -491,7 +708,7 @@ export class EmployeeRequestService {
           departmentId: request.departmentId,
           locationId,
         };
-        requireInventoryHandover(actor, scope);
+        requireInventoryHandover(actor, scope, true);
         if (
           !(await tx.location.findFirst({
             where: { id: locationId, siteId: scope.siteId, archivedAt: null },
@@ -516,23 +733,7 @@ export class EmployeeRequestService {
             (sum, row) => sum + row.quantity,
             0,
           );
-        const available =
-          line.item.tracking === "CONSUMABLE"
-            ? ((
-                await tx.stockBalance.findUnique({
-                  where: {
-                    itemId_locationId: { itemId: line.itemId, locationId },
-                  },
-                })
-              )?.quantity ?? 0)
-            : await tx.asset.count({
-                where: {
-                  itemId: line.itemId,
-                  locationId,
-                  state: "IN_STOCK",
-                  condition: { notIn: ["DAMAGED", "UNSERVICEABLE"] },
-                },
-              });
+        const available = await availableStock(tx, line, locationId);
         const inbound = line.purchaseRequestLineByEmployeeRequestLine.reduce(
           (sum, link) => {
             if (!["APPROVED", "SUBMITTED"].includes(link.request.status))

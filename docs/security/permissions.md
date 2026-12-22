@@ -101,3 +101,7 @@ Scope evaluates site, location and active custody department together. Fault pho
 | Reminder run status | Global administrators. |
 
 Dates on operational reports use the office timezone. Audit dates and CSV timestamps use UTC. Audit projection keeps structured change evidence and omits raw reason text and credentials.
+
+## HR resource request authorization
+
+HR may view submitted and later employee requests at its granted site and optional department, review independently, check scoped stock, and post request-linked fulfillments or shortages. An HR grant alone provides no direct issue, stock adjustment, receiving, purchase approval, or user administration. See the [proposed HR policy](../requirements/hr-resource-requests.md).

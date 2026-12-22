@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { useState } from "react";
@@ -35,6 +35,10 @@ const icons: Record<string, string> = {
 };
 
 const roleFocus: Record<string, [string, string]> = {
+  HR: [
+    "Human resources",
+    "Review employee requests, check stock, and coordinate handovers in the HR resource desk.",
+  ],
   ADMIN: [
     "Administration",
     "Review inventory health, approval queues, and work across the office.",
@@ -100,8 +104,11 @@ export function OperationsDashboard({ roles }: { roles: string[] }) {
           <h1>Workspace</h1>
           <p>{focus?.[1] ?? "Review your authorized operational activity."}</p>
         </div>
-        <Link href="/workspace/insights">
-          View reports <WorkspaceIcon name="arrow" />
+        <Link
+          href={roles.includes("HR") ? "/workspace/hr" : "/workspace/insights"}
+        >
+          {roles.includes("HR") ? "Open HR resource desk" : "View reports"}{" "}
+          <WorkspaceIcon name="arrow" />
         </Link>
       </section>
       <section aria-label="Key metrics">

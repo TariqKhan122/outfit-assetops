@@ -32,6 +32,18 @@ export class CustodyController {
   ) {
     return this.requests.list(actor, query);
   }
+  @Get("hr-overview")
+  hrOverview(@CurrentUser() actor: Principal) {
+    return this.requests.overview(actor);
+  }
+  @Get("requests/:id/availability")
+  availability(
+    @CurrentUser() actor: Principal,
+    @Param("id") id: string,
+    @Query() query: Record<string, unknown>,
+  ) {
+    return this.requests.availability(actor, uuid(id), query);
+  }
   @Get("requests/:id")
   requestDetail(@CurrentUser() actor: Principal, @Param("id") id: string) {
     return this.requests.detail(actor, uuid(id));

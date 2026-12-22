@@ -341,3 +341,7 @@ erDiagram
 ```
 
 Notification scope snapshots contain an office, optional location and department, audience role and resource ID. Reminder runs record a unique office and time bucket, state, attempted time, created count, and safe failure code. Audit events retain append-only history and add an indexed request correlation ID. [Migration](../../backend/prisma/migrations/20261221000900_insights/migration.sql)
+
+## HR resource request enhancement
+
+The HR grant reuses RoleGrant with a required site and optional department. EmployeeRequest has a RequestPriority enum with STANDARD as the default and optional notes. Existing RequestLine, Approval, PurchaseRequestLine, Fulfillment, Assignment and StockMovement relationships still carry the workflow. Resource notifications use the existing Notification audience, recipient, and resource references. See the [HR requirements and API contracts](../requirements/hr-resource-requests.md).

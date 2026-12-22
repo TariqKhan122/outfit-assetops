@@ -27,6 +27,8 @@ import {
 import { HandoverForm } from "./issue-form";
 import type { EmployeeRequest, Location, RequestLine } from "./model";
 
+const priorities = ["STANDARD", "HIGH", "URGENT"];
+
 function RequestEditor({
   current,
   close,
@@ -59,6 +61,8 @@ function RequestEditor({
               current ? "PATCH" : "POST",
               {
                 reason: fields.get("reason"),
+                priority: fields.get("priority"),
+                notes: fields.get("notes"),
                 desiredOn: fields.get("desiredOn"),
                 lines: rows.map(({ key }) => ({
                   itemId: fields.get(`item-${key}`),
@@ -88,6 +92,29 @@ function RequestEditor({
             required
           />
         </label>
+        <div className="inventory-filters resource-fields">
+          <label>
+            Priority
+            <select
+              name="priority"
+              defaultValue={current?.priority ?? "STANDARD"}
+            >
+              {priorities.map((priority) => (
+                <option key={priority} value={priority}>
+                  {label(priority)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Notes (optional)
+            <textarea
+              name="notes"
+              maxLength={1000}
+              defaultValue={current?.notes ?? ""}
+            />
+          </label>
+        </div>
         {rows.map(({ key, line }, index) => (
           <fieldset className="procurement-line" key={key}>
             <legend>Request item {index + 1}</legend>
@@ -213,11 +240,72 @@ function Shortage({
   );
 }
 
+function Availability({ request }: { request: EmployeeRequest }) {
+  const locations = useChoicePages<Location>(
+    `/custody/locations?departmentId=${request.departmentId}`,
+  );
+  const [location, setLocation] = useState("");
+  const [lineId, setLineId] = useState(request.lines[0]?.id ?? "");
+  const result = useData<{ available: number }>(
+    location && lineId
+      ? `/custody/requests/${request.id}/availability?locationId=${location}&lineId=${lineId}`
+      : null,
+  );
+  const line = request.lines.find((line) => line.id === lineId);
+  return (
+    <section
+      className="inventory-preview"
+      aria-labelledby="stock-check-heading"
+    >
+      <h3 id="stock-check-heading">Check available stock</h3>
+      <div className="inventory-filters">
+        <label>
+          Request item
+          <select
+            value={lineId}
+            onChange={(event) => setLineId(event.target.value)}
+          >
+            {request.lines.map((line) => (
+              <option value={line.id} key={line.id}>
+                {line.item.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Stock check location
+          <select
+            value={location}
+            onChange={(event) => setLocation(event.target.value)}
+          >
+            <option value="">Choose a storage location</option>
+            {locations?.items?.map((location) => (
+              <option key={location.id} value={location.id}>
+                {location.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {locations?.error && <Feedback result={locations} />}
+      {location && <Feedback result={result} />}
+      {result?.data && (
+        <p role="status">
+          {result.data.available} {line?.item.unit} available. Stock is
+          confirmed again when you post the handover.
+        </p>
+      )}
+    </section>
+  );
+}
+
 function RequestDetail({
   request,
   refresh,
   edit,
+  hrDesk,
 }: {
+  hrDesk?: boolean;
   request: EmployeeRequest;
   refresh: (message: string) => void;
   edit: () => void;
@@ -252,7 +340,23 @@ function RequestDetail({
           <dt>Desired date</dt>
           <dd>{dateLabel(request.desiredOn)}</dd>
         </div>
+        <div>
+          <dt>Priority</dt>
+          <dd>
+            <ItemStatus value={label(request.priority)} />
+          </dd>
+        </div>
+        <div>
+          <dt>Created</dt>
+          <dd>{dateLabel(request.createdAt)}</dd>
+        </div>
+        <div>
+          <dt>Submitted</dt>
+          <dd>{dateLabel(request.submittedAt)}</dd>
+        </div>
       </dl>
+      {request.notes && <p className="inventory-preview">{request.notes}</p>}
+      {request.canCheckStock && <Availability request={request} />}
       <DataTable className="inventory-table">
         <table>
           <caption>Request and procurement progress</caption>
@@ -348,6 +452,17 @@ function RequestDetail({
                 <li key={entry.id}>
                   {line.item.sku} · {entry.quantity} issued from{" "}
                   {entry.location} · {dateLabel(entry.createdAt)}
+                  {entry.assignment && (
+                    <>
+                      {" "}
+                      {"·"} {entry.assignment.asset.tag} {"·"}{" "}
+                      {entry.assignment.closedAt
+                        ? "Custody closed"
+                        : entry.assignment.acknowledgedAt
+                          ? "Acknowledged"
+                          : "Awaiting acknowledgment"}
+                    </>
+                  )}
                 </li>
               )),
               ...line.procurement.map((entry) => (
@@ -363,11 +478,30 @@ function RequestDetail({
               )),
             ])}
           </ul>
-          {request.canFulfill && (
+          {request.canFulfill && !hrDesk && (
             <Link className="procurement-link" href="/workspace/procurement">
               Open procurement workspace
             </Link>
           )}
+        </section>
+      )}
+      {!!request.history?.length && (
+        <section
+          className="procurement-stack"
+          aria-labelledby="request-history-heading"
+        >
+          <h3 id="request-history-heading">Request activity</h3>
+          <ol className="procurement-decisions">
+            {request.history.map((event) => (
+              <li key={event.id}>
+                {label(event.action.replace(/^EMPLOYEE_REQUEST_/, ""))}{" "}
+                {"\u00b7"}{" "}
+                <time dateTime={event.occurredAt}>
+                  {dateLabel(event.occurredAt)}
+                </time>
+              </li>
+            ))}
+          </ol>
         </section>
       )}
       {request.decisions.length > 0 && (
@@ -483,11 +617,29 @@ function RequestDetail({
   );
 }
 
-export function EmployeeRequests({ employee }: { employee: boolean }) {
-  const [selected, setSelected] = useState<string>();
+export function EmployeeRequests({
+  employee,
+  initialRequest,
+  initialQueue = "",
+  onChange,
+}: {
+  employee: boolean;
+  initialRequest?: string;
+  initialQueue?: string;
+  onChange?: () => void;
+}) {
+  const [selected, setSelected] = useState<string | undefined>(initialRequest);
   const [editing, setEditing] = useState<EmployeeRequest | "new">();
   const [page, setPage] = useState(1);
-  const [filters, setFilters] = useState("");
+  const [filters, setFilters] = useState(
+    initialQueue === "REVIEW"
+      ? "status=SUBMITTED"
+      : initialQueue === "FULFILLED"
+        ? "status=FULFILLED"
+        : initialQueue
+          ? `queue=${initialQueue}`
+          : "",
+  );
   const [revision, setRevision] = useState(0);
   const [notice, setNotice] = useState("");
   const list = useData<Page<EmployeeRequest>>(
@@ -500,6 +652,7 @@ export function EmployeeRequests({ employee }: { employee: boolean }) {
   );
   function refresh(message: string) {
     setNotice(message);
+    onChange?.();
     setRevision((value) => value + 1);
   }
   return (
@@ -532,6 +685,7 @@ export function EmployeeRequests({ employee }: { employee: boolean }) {
             <RequestDetail
               key={detail.data.id}
               request={detail.data}
+              hrDesk={Boolean(onChange)}
               refresh={refresh}
               edit={() => setEditing(detail.data)}
             />
@@ -560,12 +714,21 @@ export function EmployeeRequests({ employee }: { employee: boolean }) {
                 name="q"
                 type="search"
                 maxLength={120}
-                placeholder="Purpose, requester or SKU"
+                placeholder="Purpose, name, or SKU"
               />
             </label>
             <label>
               Status{" "}
-              <select name="status">
+              <select
+                name="status"
+                defaultValue={
+                  initialQueue === "REVIEW"
+                    ? "SUBMITTED"
+                    : initialQueue === "FULFILLED"
+                      ? "FULFILLED"
+                      : ""
+                }
+              >
                 <option value="">All statuses</option>
                 {[
                   "DRAFT",
@@ -583,13 +746,42 @@ export function EmployeeRequests({ employee }: { employee: boolean }) {
                 ))}
               </select>
             </label>
+            <label>
+              Priority
+              <select name="priority">
+                <option value="">All priorities</option>
+                {priorities.map((priority) => (
+                  <option key={priority} value={priority}>
+                    {label(priority)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {!employee && (
+              <label>
+                Queue
+                <select
+                  name="queue"
+                  defaultValue={
+                    ["REVIEW", "FULFILLED"].includes(initialQueue)
+                      ? ""
+                      : initialQueue
+                  }
+                >
+                  <option value="">All requests</option>
+                  <option value="FULFILL">Awaiting fulfillment</option>
+                  <option value="PROCUREMENT">Linked procurement</option>
+                  <option value="RECEIVED">Open after receipt</option>
+                </select>
+              </label>
+            )}
             <button type="submit">Apply employee request filters</button>
           </form>
           <Feedback result={list} />
           {list?.data && (
             <>
               {list.data.items.length ? (
-                <DataTable className="inventory-table">
+                <DataTable className="inventory-table resource-request-list">
                   <table>
                     <caption>Employee requests</caption>
                     <thead>
@@ -598,6 +790,7 @@ export function EmployeeRequests({ employee }: { employee: boolean }) {
                         <th scope="col">Requester</th>
                         <th scope="col">Department</th>
                         <th scope="col">Desired</th>
+                        <th scope="col">Priority</th>
                         <th scope="col">Status</th>
                       </tr>
                     </thead>
@@ -616,6 +809,9 @@ export function EmployeeRequests({ employee }: { employee: boolean }) {
                           <td>{item.requester.displayName}</td>
                           <td>{item.department.name}</td>
                           <td>{dateLabel(item.desiredOn)}</td>
+                          <td>
+                            <ItemStatus value={label(item.priority)} />
+                          </td>
                           <td>
                             <ItemStatus value={label(item.status)} />
                           </td>

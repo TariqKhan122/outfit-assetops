@@ -25,6 +25,11 @@ const labels: Record<string, string> = {
   "service-due": "Service dates",
 };
 const messages: Record<string, string> = {
+  RESOURCE_REQUEST_SUBMITTED: "Employee request awaiting HR review",
+  RESOURCE_REQUEST_APPROVED: "Your resource request was approved",
+  RESOURCE_REQUEST_REJECTED: "Your resource request was declined",
+  RESOURCE_REQUEST_HANDOVER: "Your resource handover was posted",
+  RESOURCE_REQUEST_RECEIVED: "Stock received for an open resource request",
   LOW_STOCK: "Stock at or below its reorder point",
   PENDING_APPROVAL: "Approval awaiting review",
   OVERDUE_RETURN: "Equipment return overdue",
@@ -97,6 +102,7 @@ type Message = {
   type: string;
   createdAt: string;
   readAt: string | null;
+  route: string | null;
   report: string | null;
   resourceId: string | null;
 };
@@ -743,6 +749,14 @@ export function InsightsWorkspace({
                 {date(entry.createdAt)} · {entry.readAt ? "Read" : "Unread"}
               </p>
               <div className="action-row">
+                {entry.route === "employee-request" && entry.resourceId && (
+                  <Link
+                    className="procurement-link"
+                    href={`${user.grants.some((g) => g.role === "HR") && ["RESOURCE_REQUEST_SUBMITTED", "RESOURCE_REQUEST_RECEIVED"].includes(entry.type) ? "/workspace/hr" : "/workspace/custody"}?request=${encodeURIComponent(entry.resourceId)}`}
+                  >
+                    Open employee request
+                  </Link>
+                )}
                 {entry.report && entry.resourceId && (
                   <button
                     type="button"

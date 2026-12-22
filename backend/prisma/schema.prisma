@@ -16,6 +16,7 @@ enum RoleCode {
   IT
   EMPLOYEE
   AUDITOR
+  HR
 }
 
 enum TokenPurpose {
@@ -26,6 +27,12 @@ enum TokenPurpose {
 enum TrackingType {
   SERIALIZED
   CONSUMABLE
+}
+
+enum RequestPriority {
+  STANDARD
+  HIGH
+  URGENT
 }
 
 enum RequestStatus {
@@ -358,6 +365,8 @@ model EmployeeRequest {
   departmentId         String        @db.Uuid
   status               RequestStatus @default(DRAFT)
   reason               String
+  priority             RequestPriority @default(STANDARD)
+  notes                String?
   createdAt            DateTime      @default(now()) @db.Timestamptz(3)
   requester            Employee      @relation("EmployeeRequest_requester", fields: [requesterId], references: [id], onDelete: Restrict)
   department           Department    @relation("EmployeeRequest_department", fields: [departmentId], references: [id], onDelete: Restrict)

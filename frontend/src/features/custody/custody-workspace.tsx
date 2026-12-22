@@ -6,7 +6,13 @@ import { AssignmentsView, CasesView, ConsumablesView } from "./custody-records";
 import { EmployeeRequests } from "./employee-requests";
 import { HandoverForm } from "./issue-form";
 
-export function CustodyWorkspace({ user }: { user: Identity }) {
+export function CustodyWorkspace({
+  user,
+  initialRequest,
+}: {
+  user: Identity;
+  initialRequest?: string;
+}) {
   const [view, setView] = useState("requests");
   const [notice, setNotice] = useState("");
   const roles = new Set(user.grants.map(({ role }) => role));
@@ -40,7 +46,9 @@ export function CustodyWorkspace({ user }: { user: Identity }) {
         ))}
       </nav>
       {notice && <p role="status">{notice}</p>}
-      {view === "requests" && <EmployeeRequests employee={employee} />}
+      {view === "requests" && (
+        <EmployeeRequests employee={employee} initialRequest={initialRequest} />
+      )}
       {view === "assets" && <AssignmentsView />}
       {view === "consumables" && <ConsumablesView />}
       {view === "cases" && <CasesView />}

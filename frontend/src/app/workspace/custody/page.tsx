@@ -3,9 +3,14 @@ import { readIdentity } from "../../../features/identity/session";
 
 export const metadata = { title: "Employee requests and custody" };
 
-export default async function CustodyPage() {
+export default async function CustodyPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ request?: string }>;
+}) {
   const user = await readIdentity();
   if (!user) return null;
+  const { request } = await searchParams;
   return (
     <main id="main-content" tabIndex={-1} className="inventory-shell">
       <div className="workspace-heading">
@@ -15,7 +20,11 @@ export default async function CustodyPage() {
           returns.
         </p>
       </div>
-      <CustodyWorkspace user={user} />
+      <CustodyWorkspace
+        key={request ?? ""}
+        user={user}
+        initialRequest={request}
+      />
     </main>
   );
 }

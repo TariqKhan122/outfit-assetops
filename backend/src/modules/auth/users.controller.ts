@@ -197,7 +197,8 @@ export class UsersController {
       const global = role === "ADMIN" || role === "EMPLOYEE";
       if (
         (global && (siteId || departmentId || locationId)) ||
-        (!global && !siteId)
+        (!global && !siteId) ||
+        (role === "HR" && locationId)
       )
         throw new BadRequestException("Invalid role scope.");
       return { role, siteId, departmentId, locationId };

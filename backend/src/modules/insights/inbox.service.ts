@@ -13,8 +13,11 @@ const sql = Prisma.sql;
 function scope(actor: Principal) {
   const branches = actor.grants.map((g) => {
     if (g.role.code === "EMPLOYEE" && actor.employeeId)
-      return sql`(n.audience='EMPLOYEE' AND EXISTS(
-      SELECT 1 FROM "Assignment" a WHERE a.id=n."resourceId" AND a."employeeId"=${actor.employeeId}::uuid))`;
+      return sql`(n.audience='EMPLOYEE' AND (
+      (n.payload->>'route' = 'employee-request' AND EXISTS(
+        SELECT 1 FROM "EmployeeRequest" r WHERE r.id=n."resourceId" AND r."requesterId"=${actor.employeeId}::uuid))
+      OR (n.payload->>'route' IS DISTINCT FROM 'employee-request' AND EXISTS(
+        SELECT 1 FROM "Assignment" a WHERE a.id=n."resourceId" AND a."employeeId"=${actor.employeeId}::uuid))))`;
     if (!g.siteId) return sql`FALSE`;
     return sql`(n.audience=${g.role.code} AND n."siteId"=${g.siteId}::uuid
       ${g.locationId ? sql`AND n."locationId"=${g.locationId}::uuid` : Prisma.empty}
@@ -29,6 +32,7 @@ type Entry = {
   createdAt: Date;
   readAt: Date | null;
   resourceId: string | null;
+  route: string | null;
   report: string | null;
 };
 
@@ -47,7 +51,7 @@ export class InboxService {
       [
         this.db.client.$queryRaw<
           Entry[]
-        >`SELECT n.id,n.type,n."createdAt",n."readAt",n."resourceId",n.payload->>'report' AS report
+        >`SELECT n.id,n.type,n."createdAt",n."readAt",n."resourceId",n.payload->>'report' AS report,n.payload->>'route' AS route
         FROM "Notification" n WHERE ${shown} ORDER BY n."createdAt" DESC,n.id DESC LIMIT ${take} OFFSET ${skip}`,
         this.db.client.$queryRaw<
           { total: number; unread: number }[]

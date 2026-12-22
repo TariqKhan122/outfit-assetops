@@ -24,6 +24,7 @@ import {
   requestScope,
   requireInventoryHandover,
 } from "./custody-policy";
+import { notifyResourceRequest } from "./request-notifications";
 import { lockRequest, openRequest } from "./employee-request.service";
 
 const issueDetails = {
@@ -101,7 +102,7 @@ export class FulfillmentService {
       throw new NotFoundException("Active department not found.");
     const { page, pageSize, skip, take } = pagination(query);
     const clauses = actor.grants.flatMap((grant) =>
-      ["INVENTORY", "MANAGER"].includes(grant.role.code) &&
+      ["INVENTORY", "MANAGER", "HR"].includes(grant.role.code) &&
       grant.siteId === department.siteId &&
       (!grant.departmentId || grant.departmentId === department.id)
         ? [
@@ -214,11 +215,15 @@ export class FulfillmentService {
             throw new ConflictException(
               "The handover operation key was already used.",
             );
-          requireInventoryHandover(actor, {
-            siteId: previous.sourceLocation.siteId,
-            departmentId: previous.departmentId,
-            locationId: previous.sourceLocationId,
-          });
+          requireInventoryHandover(
+            actor,
+            {
+              siteId: previous.sourceLocation.siteId,
+              departmentId: previous.departmentId,
+              locationId: previous.sourceLocationId,
+            },
+            Boolean(requestId),
+          );
           return {
             id: previous.id,
             assignmentId: previous.assignmentId,
@@ -253,7 +258,8 @@ export class FulfillmentService {
         if (
           !actor.grants.some(
             (grant) =>
-              grant.role.code === "INVENTORY" &&
+              (grant.role.code === "INVENTORY" ||
+                (requestId && grant.role.code === "HR")) &&
               grant.siteId === location.siteId &&
               (!grant.locationId || grant.locationId === locationId),
           )
@@ -279,7 +285,7 @@ export class FulfillmentService {
             "The employee's department changed after this request.",
           );
         const scope = { siteId: location.siteId, locationId, departmentId };
-        requireInventoryHandover(actor, scope);
+        requireInventoryHandover(actor, scope, Boolean(requestId));
         const item = await tx.item.findFirst({
           where: {
             id: itemId,
@@ -436,6 +442,12 @@ export class FulfillmentService {
             where: { id: requestId },
             data: { status: complete ? "FULFILLED" : "PARTIALLY_FULFILLED" },
           });
+          await notifyResourceRequest(
+            tx,
+            { ...scope, id: requestId, requesterId: employeeId },
+            "RESOURCE_REQUEST_HANDOVER",
+            fulfillment.id,
+          );
         }
         const sourceActor = actor.employeeId
           ? await tx.employee.findUnique({

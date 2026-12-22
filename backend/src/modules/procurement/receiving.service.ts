@@ -1,3 +1,4 @@
+import { notifyResourceRequest } from "../custody/request-notifications";
 import { writeAudit } from "../../database/write-audit";
 import { randomUUID } from "node:crypto";
 import {
@@ -450,6 +451,39 @@ export class ReceivingService {
               },
             });
           }
+        }
+        const acceptedRequestLines = registered.flatMap((line) =>
+          line.requestLineId &&
+          rows.some((row) => row.orderLineId === line.id && row.accepted > 0)
+            ? [line.requestLineId]
+            : [],
+        );
+        if (acceptedRequestLines.length) {
+          const requests = await tx.employeeRequest.findMany({
+            where: {
+              status: { in: ["APPROVED", "PARTIALLY_FULFILLED"] },
+              requestLineByRequest: {
+                some: {
+                  purchaseRequestLineByEmployeeRequestLine: {
+                    some: { id: { in: acceptedRequestLines } },
+                  },
+                },
+              },
+            },
+            select: {
+              id: true,
+              requesterId: true,
+              departmentId: true,
+              department: { select: { siteId: true } },
+            },
+          });
+          for (const request of requests)
+            await notifyResourceRequest(
+              tx,
+              { ...request, siteId: request.department.siteId },
+              "RESOURCE_REQUEST_RECEIVED",
+              receipt.id,
+            );
         }
         const status = await refreshOrderStatus(tx, orderId);
         await writeAudit(tx, {

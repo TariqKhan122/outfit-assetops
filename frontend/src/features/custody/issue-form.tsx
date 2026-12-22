@@ -53,14 +53,19 @@ export function HandoverForm({
     department ? `/custody/locations?departmentId=${department}` : null,
   );
   const serialized = item?.tracking === "SERIALIZED";
-  const choices = useChoicePages<Asset>(
+  const choices = useChoicePages<
+    Pick<Asset, "id" | "tag"> & { item?: Asset["item"] }
+  >(
     location && serialized && item
-      ? `/inventory/assets?locationId=${location}&state=IN_STOCK&q=${encodeURIComponent(item.sku)}`
+      ? requestId && line
+        ? `/custody/requests/${requestId}/availability?lineId=${line.id}&locationId=${location}`
+        : `/inventory/assets?locationId=${location}&state=IN_STOCK&q=${encodeURIComponent(item.sku)}`
       : null,
   );
   const matching =
-    choices?.items?.filter(({ item: current }) => current.id === item?.id) ??
-    [];
+    choices?.items?.filter(
+      ({ item: current }) => requestId || current?.id === item?.id,
+    ) ?? [];
   return (
     <section className="inventory-editor">
       <h3>{line ? `Fulfill ${line.item.sku}` : "Audited direct issue"}</h3>

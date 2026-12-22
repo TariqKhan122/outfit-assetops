@@ -31,6 +31,11 @@ export type RequestLine = {
     quantity: number;
     createdAt: string;
     location: string;
+    assignment: {
+      acknowledgedAt: string | null;
+      closedAt: string | null;
+      asset: { tag: string };
+    } | null;
   }[];
 };
 export type EmployeeRequest = {
@@ -38,13 +43,19 @@ export type EmployeeRequest = {
   status: string;
   reason: string;
   desiredOn: string | null;
+  notes: string | null;
+  priority: string;
+  createdAt: string;
+  submittedAt: string | null;
   departmentId: string;
   requester: Employee;
   department: { id: string; name: string };
   isOwner: boolean;
   canReview: boolean;
   canFulfill: boolean;
+  canCheckStock: boolean;
   lines: RequestLine[];
+  history?: { id: string; action: string; occurredAt: string }[];
   decisions: {
     id: string;
     decision: string;
