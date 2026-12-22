@@ -33,6 +33,7 @@ let restrictedCookie: string;
 let managerCookie: string;
 let buyerCookie: string;
 let hrCookie: string;
+let mixedHrCookie: string;
 let otherHrCookie: string;
 let issued: { id: string; employeeId: string; movementId: string };
 
@@ -177,6 +178,10 @@ before(async () => {
   const hr = await user("hr", [
     { code: "HR", site: siteId, department: departmentB },
   ]);
+  const mixedHr = await user("mixed-hr", [
+    { code: "HR", site: siteId, department: departmentB },
+    { code: "INVENTORY", site: siteId, department: departmentA },
+  ]);
   const otherHr = await user("other-hr", [
     { code: "HR", site: siteId, department: departmentA },
   ]);
@@ -245,11 +250,20 @@ before(async () => {
     buyerCookie,
     visitorCookie,
     hrCookie,
+    mixedHrCookie,
     otherHrCookie,
   ] = await Promise.all(
-    [author, issuer, limited, manager, buyer, visitor, hr, otherHr].map(
-      ({ email }) => login(email),
-    ),
+    [
+      author,
+      issuer,
+      limited,
+      manager,
+      buyer,
+      visitor,
+      hr,
+      mixedHr,
+      otherHr,
+    ].map(({ email }) => login(email)),
   );
 });
 
@@ -446,7 +460,10 @@ test("routes an HR shortage to independent purchasing and reconciles two partial
     priority: "HIGH",
     notes: "Needed for scheduled onboarding.",
     desiredOn: "2027-01-15",
-    lines: [{ itemId: scarce, quantity: 10 }],
+    lines: [
+      { itemId: scarce, quantity: 10 },
+      { itemId: serialized, quantity: 1 },
+    ],
   };
   const cancelled = await call(
     "/custody/requests",
@@ -475,7 +492,12 @@ test("routes an HR shortage to independent purchasing and reconciles two partial
     201,
   );
   const id = requisition.id;
-  const line = requisition.lines[0].id;
+  const line = requisition.lines.find(
+    (row: { itemId: string }) => row.itemId === scarce,
+  ).id;
+  const serialLine = requisition.lines.find(
+    (row: { itemId: string }) => row.itemId === serialized,
+  ).id;
   assert.equal(requisition.priority, "HIGH");
   assert.equal(requisition.notes, draft.notes);
   await call(`/custody/requests/${id}`, hrCookie, "GET", undefined, 404);
@@ -503,7 +525,51 @@ test("routes an HR shortage to independent purchasing and reconciles two partial
     undefined,
     200,
   );
-  assert.ok(hrQueue.review > 0);
+  const outsideDesk = await db.employeeRequest.create({
+    data: {
+      requesterId: employeeA,
+      departmentId: departmentA,
+      status: "SUBMITTED",
+      reason: "Other department request",
+    },
+  });
+  const generic = await call(
+    "/custody/requests?status=SUBMITTED",
+    mixedHrCookie,
+    "GET",
+    undefined,
+    200,
+  );
+  assert.equal(generic.total, hrQueue.review + 1);
+  const desk = await call(
+    "/custody/requests?status=SUBMITTED&desk=hr",
+    mixedHrCookie,
+    "GET",
+    undefined,
+    200,
+  );
+  assert.equal(desk.total, hrQueue.review);
+  await call(
+    `/custody/requests/${outsideDesk.id}?desk=hr`,
+    mixedHrCookie,
+    "GET",
+    undefined,
+    404,
+  );
+  await call(
+    "/custody/requests?desk=hr",
+    inventoryCookie,
+    "GET",
+    undefined,
+    403,
+  );
+  await call(
+    `/custody/requests/${outsideDesk.id}/actions?desk=hr`,
+    mixedHrCookie,
+    "POST",
+    { action: "APPROVE", reason: "Out of scope" },
+    404,
+  );
   const stockPath = `/custody/requests/${id}/availability?lineId=${line}&locationId=${locationId}`;
   assert.equal(
     (await call(stockPath, hrCookie, "GET", undefined, 200)).available,
@@ -602,8 +668,8 @@ test("routes an HR shortage to independent purchasing and reconciles two partial
     { action: "ISSUE", reason: "Issued" },
     200,
   );
-  async function receiveAndFulfill(quantity: number, suffix: string) {
-    await call(
+  async function receive(quantity: number, suffix: string) {
+    return call(
       `/procurement/orders/${order.id}/receipts`,
       inventoryCookie,
       "POST",
@@ -622,6 +688,51 @@ test("routes an HR shortage to independent purchasing and reconciles two partial
       },
       201,
     );
+  }
+  async function receivedCount(expected: number) {
+    const overview = await call(
+      "/custody/hr-overview",
+      hrCookie,
+      "GET",
+      undefined,
+      200,
+    );
+    const list = await call(
+      "/custody/requests?desk=hr&queue=RECEIVED",
+      hrCookie,
+      "GET",
+      undefined,
+      200,
+    );
+    assert.equal(overview.received, expected);
+    assert.equal(list.total, expected);
+    assert.equal(list.items.length, expected);
+    if (expected) assert.equal(list.items[0].id, id);
+  }
+  const provisional = await receive(2, "REV");
+  const receivedLine = await db.receiptLine.findFirstOrThrow({
+    where: { receiptId: provisional.id },
+  });
+  await receivedCount(1);
+  for (const [index, expected] of [1, 0].entries()) {
+    await call(
+      `/procurement/receipts/${provisional.id}/corrections`,
+      managerCookie,
+      "POST",
+      {
+        operationKey: randomUUID(),
+        reference: `CST-REV-${code}-${index}`,
+        kind: "REVERSAL",
+        reason: "Correction against provisional receipt",
+        lines: [{ receiptLineId: receivedLine.id, accepted: 1 }],
+      },
+      201,
+    );
+    await receivedCount(expected);
+  }
+  async function receiveAndFulfill(quantity: number, suffix: string) {
+    await receive(quantity, suffix);
+    await receivedCount(1);
     assert.equal(
       (await call(stockPath, hrCookie, "GET", undefined, 200)).available,
       quantity,
@@ -669,19 +780,58 @@ test("routes an HR shortage to independent purchasing and reconciles two partial
     );
   }
   const partial = await receiveAndFulfill(6, "A");
+  const receivedPartial = partial.lines.find(
+    (row: { id: string }) => row.id === line,
+  );
   assert.equal(partial.status, "PARTIALLY_FULFILLED");
   assert.deepEqual(
     [
-      partial.lines[0].requested,
-      partial.lines[0].approved,
-      partial.lines[0].ordered,
-      partial.lines[0].received,
-      partial.lines[0].fulfilled,
-      partial.lines[0].pending,
+      receivedPartial.requested,
+      receivedPartial.approved,
+      receivedPartial.ordered,
+      receivedPartial.received,
+      receivedPartial.fulfilled,
+      receivedPartial.pending,
     ],
     [10, 10, 10, 6, 6, 4],
   );
   const full = await receiveAndFulfill(4, "B");
+  const receivedFull = full.lines.find(
+    (row: { id: string }) => row.id === line,
+  );
+  assert.equal(full.status, "PARTIALLY_FULFILLED");
+  await receivedCount(0);
+  const equipment = await db.asset.create({
+    data: {
+      itemId: serialized,
+      locationId,
+      tag: `HR-FINAL-${code}`,
+      state: "IN_STOCK",
+      condition: "GOOD",
+    },
+  });
+  await call(
+    `/custody/requests/${id}/fulfill?desk=hr`,
+    hrCookie,
+    "POST",
+    {
+      operationKey: randomUUID(),
+      lineId: serialLine,
+      locationId,
+      assetId: equipment.id,
+      quantity: 1,
+      reason: "Second line issued",
+    },
+    201,
+  );
+  const final = await call(
+    `/custody/requests/${id}?desk=hr`,
+    hrCookie,
+    "GET",
+    undefined,
+    200,
+  );
+  assert.equal(final.status, "FULFILLED");
   const employeeInbox = await call(
     "/insights/inbox",
     employeeCookie,
@@ -707,9 +857,8 @@ test("routes an HR shortage to independent purchasing and reconciles two partial
     }),
     1,
   );
-  assert.equal(full.status, "FULFILLED");
   assert.deepEqual(
-    [full.lines[0].received, full.lines[0].fulfilled, full.lines[0].pending],
+    [receivedFull.received, receivedFull.fulfilled, receivedFull.pending],
     [10, 10, 0],
   );
   const count = await call(

@@ -102,3 +102,7 @@ FR-M01 through FR-M06 and configurable CO-02 are covered by T08 and AC-09 in the
 ## Phase 08 evidence
 
 FR-R01 through FR-R04, FR-N01/FR-N02 and FR-U01/FR-U02 are verified through T09 and AC-10 in the [Phase 08 verification record](../qa/phase-08.md).
+
+## HR completion evidence
+
+The approved HR enhancement extends FR-I01 to FR-I04, FR-I08, SUP-01, FR-N01 and FR-U01 with an HR-only desk context. Regressions compare dashboard counts and filtered rows for mixed grants, exercise partial and full receipt reversals, and verify that receipts on fully fulfilled lines do not keep a request in the post-receipt queue. See [HR user stories and API contracts](hr-resource-requests.md) and [final QA evidence](../qa/hr-final.md).

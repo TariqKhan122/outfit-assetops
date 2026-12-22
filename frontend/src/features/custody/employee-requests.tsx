@@ -171,17 +171,19 @@ function RequestEditor({
 
 function Shortage({
   request,
+  hrDesk,
   line,
   close,
   saved,
 }: {
   request: EmployeeRequest;
+  hrDesk?: boolean;
   line: RequestLine;
   close: () => void;
   saved: () => void;
 }) {
   const locations = useChoicePages<Location>(
-    `/custody/locations?departmentId=${request.departmentId}`,
+    `/custody/locations?departmentId=${request.departmentId}${hrDesk ? "&desk=hr" : ""}`,
   );
   const action = useFormAction();
   return (
@@ -195,12 +197,16 @@ function Shortage({
         className="procurement-form"
         onSubmit={(event) =>
           action.run(event, async (fields) => {
-            await sendJson(`/custody/requests/${request.id}/procure`, "POST", {
-              lineId: line.id,
-              locationId: fields.get("locationId"),
-              quantity: fields.get("quantity"),
-              reason: fields.get("reason"),
-            });
+            await sendJson(
+              `/custody/requests/${request.id}/procure${hrDesk ? "?desk=hr" : ""}`,
+              "POST",
+              {
+                lineId: line.id,
+                locationId: fields.get("locationId"),
+                quantity: fields.get("quantity"),
+                reason: fields.get("reason"),
+              },
+            );
             saved();
           })
         }
@@ -240,15 +246,21 @@ function Shortage({
   );
 }
 
-function Availability({ request }: { request: EmployeeRequest }) {
+function Availability({
+  request,
+  hrDesk,
+}: {
+  request: EmployeeRequest;
+  hrDesk?: boolean;
+}) {
   const locations = useChoicePages<Location>(
-    `/custody/locations?departmentId=${request.departmentId}`,
+    `/custody/locations?departmentId=${request.departmentId}${hrDesk ? "&desk=hr" : ""}`,
   );
   const [location, setLocation] = useState("");
   const [lineId, setLineId] = useState(request.lines[0]?.id ?? "");
   const result = useData<{ available: number }>(
     location && lineId
-      ? `/custody/requests/${request.id}/availability?locationId=${location}&lineId=${lineId}`
+      ? `/custody/requests/${request.id}/availability?locationId=${location}&lineId=${lineId}${hrDesk ? "&desk=hr" : ""}`
       : null,
   );
   const line = request.lines.find((line) => line.id === lineId);
@@ -356,7 +368,9 @@ function RequestDetail({
         </div>
       </dl>
       {request.notes && <p className="inventory-preview">{request.notes}</p>}
-      {request.canCheckStock && <Availability request={request} />}
+      {request.canCheckStock && (
+        <Availability request={request} hrDesk={hrDesk} />
+      )}
       <DataTable className="inventory-table">
         <table>
           <caption>Request and procurement progress</caption>
@@ -419,6 +433,7 @@ function RequestDetail({
         <HandoverForm
           key={active.line.id}
           requestId={request.id}
+          hrDesk={hrDesk}
           employee={request.requester}
           departmentId={request.departmentId}
           line={active.line}
@@ -433,6 +448,7 @@ function RequestDetail({
         <Shortage
           key={active.line.id}
           request={request}
+          hrDesk={hrDesk}
           line={active.line}
           close={() => setActive(undefined)}
           saved={() => {
@@ -505,15 +521,21 @@ function RequestDetail({
         </section>
       )}
       {request.decisions.length > 0 && (
-        <ul className="procurement-decisions">
-          {request.decisions.map((decision) => (
-            <li key={decision.id}>
-              <strong>{label(decision.decision)}</strong> ·{" "}
-              {dateLabel(decision.decidedAt)}
-              <p>{decision.reason}</p>
-            </li>
-          ))}
-        </ul>
+        <section
+          className="procurement-stack"
+          aria-labelledby="review-decisions-heading"
+        >
+          <h3 id="review-decisions-heading">Review decisions</h3>
+          <ul className="procurement-decisions">
+            {request.decisions.map((decision) => (
+              <li key={decision.id}>
+                <strong>{label(decision.decision)}</strong> ·{" "}
+                {dateLabel(decision.decidedAt)}
+                <p>{decision.reason}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {(canCancel || request.canReview) && (
         <form
@@ -529,7 +551,7 @@ function RequestDetail({
               )
                 return;
               await sendJson(
-                `/custody/requests/${request.id}/actions`,
+                `/custody/requests/${request.id}/actions${hrDesk ? "?desk=hr" : ""}`,
                 "POST",
                 {
                   action: value,
@@ -621,11 +643,13 @@ export function EmployeeRequests({
   employee,
   initialRequest,
   initialQueue = "",
+  hrDesk = false,
   onChange,
 }: {
   employee: boolean;
   initialRequest?: string;
   initialQueue?: string;
+  hrDesk?: boolean;
   onChange?: () => void;
 }) {
   const [selected, setSelected] = useState<string | undefined>(initialRequest);
@@ -643,11 +667,15 @@ export function EmployeeRequests({
   const [revision, setRevision] = useState(0);
   const [notice, setNotice] = useState("");
   const list = useData<Page<EmployeeRequest>>(
-    selected || editing ? null : `/custody/requests?page=${page}&${filters}`,
+    selected || editing
+      ? null
+      : `/custody/requests?page=${page}&${filters}${hrDesk ? "&desk=hr" : ""}`,
     revision,
   );
   const detail = useData<EmployeeRequest>(
-    selected && !editing ? `/custody/requests/${selected}` : null,
+    selected && !editing
+      ? `/custody/requests/${selected}${hrDesk ? "?desk=hr" : ""}`
+      : null,
     revision,
   );
   function refresh(message: string) {
@@ -656,8 +684,12 @@ export function EmployeeRequests({
     setRevision((value) => value + 1);
   }
   return (
-    <div className="procurement-stack">
-      {notice && <p role="status">{notice}</p>}
+    <div className="procurement-stack resource-workflow">
+      {notice && (
+        <p className="workflow-success" role="status">
+          {notice}
+        </p>
+      )}
       {editing ? (
         <RequestEditor
           current={editing === "new" ? undefined : editing}
@@ -685,7 +717,7 @@ export function EmployeeRequests({
             <RequestDetail
               key={detail.data.id}
               request={detail.data}
-              hrDesk={Boolean(onChange)}
+              hrDesk={hrDesk}
               refresh={refresh}
               edit={() => setEditing(detail.data)}
             />

@@ -1659,3 +1659,11 @@ summary {
     grid-column: 1 / -1;
   }
 }
+
+.resource-workflow .workflow-success {
+  padding: 0.75rem 0.9rem;
+  background: #edf7f2;
+  color: #174e3d;
+  border-inline-start: 3px solid #64a991;
+  border-radius: 0.45rem;
+}

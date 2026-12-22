@@ -11,6 +11,7 @@ import {
 import { ApiBody, ApiCookieAuth, ApiTags } from "@nestjs/swagger";
 import { uuid } from "../auth/input";
 import { CurrentUser, type Principal } from "../auth/policy";
+import { requestActor } from "./custody-policy";
 import { CustodyService } from "./custody.service";
 import { EmployeeRequestService } from "./employee-request.service";
 import { FulfillmentService } from "./fulfillment.service";
@@ -30,7 +31,7 @@ export class CustodyController {
     @CurrentUser() actor: Principal,
     @Query() query: Record<string, unknown>,
   ) {
-    return this.requests.list(actor, query);
+    return this.requests.list(requestActor(actor, query.desk), query);
   }
   @Get("hr-overview")
   hrOverview(@CurrentUser() actor: Principal) {
@@ -42,11 +43,19 @@ export class CustodyController {
     @Param("id") id: string,
     @Query() query: Record<string, unknown>,
   ) {
-    return this.requests.availability(actor, uuid(id), query);
+    return this.requests.availability(
+      requestActor(actor, query.desk),
+      uuid(id),
+      query,
+    );
   }
   @Get("requests/:id")
-  requestDetail(@CurrentUser() actor: Principal, @Param("id") id: string) {
-    return this.requests.detail(actor, uuid(id));
+  requestDetail(
+    @CurrentUser() actor: Principal,
+    @Param("id") id: string,
+    @Query("desk") desk?: string,
+  ) {
+    return this.requests.detail(requestActor(actor, desk), uuid(id));
   }
   @Post("requests")
   @ApiBody({
@@ -69,8 +78,9 @@ export class CustodyController {
     @CurrentUser() actor: Principal,
     @Param("id") id: string,
     @Body() body: unknown,
+    @Query("desk") desk?: string,
   ) {
-    return this.requests.act(actor, uuid(id), body);
+    return this.requests.act(requestActor(actor, desk), uuid(id), body);
   }
   @Post("requests/:id/fulfill")
   @ApiBody({
@@ -83,16 +93,18 @@ export class CustodyController {
     @CurrentUser() actor: Principal,
     @Param("id") id: string,
     @Body() body: unknown,
+    @Query("desk") desk?: string,
   ) {
-    return this.fulfillment.post(actor, body, uuid(id));
+    return this.fulfillment.post(requestActor(actor, desk), body, uuid(id));
   }
   @Post("requests/:id/procure")
   procure(
     @CurrentUser() actor: Principal,
     @Param("id") id: string,
     @Body() body: unknown,
+    @Query("desk") desk?: string,
   ) {
-    return this.requests.procure(actor, uuid(id), body);
+    return this.requests.procure(requestActor(actor, desk), uuid(id), body);
   }
 
   @Get("employees")
@@ -108,7 +120,7 @@ export class CustodyController {
     @Query() query: Record<string, unknown>,
   ) {
     return this.fulfillment.locations(
-      actor,
+      requestActor(actor, query.desk),
       uuid(query.departmentId, "department"),
       query,
     );

@@ -25,6 +25,8 @@ import {
   directoryDepartments,
   ownEmployee,
   requestScope,
+  requestAccess,
+  requestActor,
   requireInventoryHandover,
   requestReviewers,
   requestFulfillers,
@@ -187,34 +189,94 @@ function serialize(request: RequestRecord, actor: Principal) {
   };
 }
 
-const linkedReceipt: Prisma.PurchaseRequestLineWhereInput = {
-  purchaseOrderLineByRequestLine: {
-    some: { receiptLineByOrderLine: { some: { accepted: { gt: 0 } } } },
-  },
-};
-
 function requestQueue(
-  queue: "FULFILL" | "PROCUREMENT" | "RECEIVED",
+  queue: "FULFILL" | "PROCUREMENT",
 ): Prisma.EmployeeRequestWhereInput {
   return {
     status: { in: ["APPROVED", "PARTIALLY_FULFILLED"] },
-    ...(queue === "FULFILL"
-      ? {}
-      : {
+    ...(queue === "PROCUREMENT"
+      ? {
           requestLineByRequest: {
             some: {
               purchaseRequestLineByEmployeeRequestLine: {
-                some:
-                  queue === "RECEIVED"
-                    ? linkedReceipt
-                    : {
-                        request: { status: { in: ["SUBMITTED", "APPROVED"] } },
-                      },
+                some: {
+                  request: { status: { in: ["SUBMITTED", "APPROVED"] } },
+                },
               },
             },
           },
-        }),
+        }
+      : {}),
   };
+}
+
+async function receivedPage(
+  tx: Tx,
+  actor: Principal,
+  filters: {
+    status?: string;
+    priority?: string;
+    q?: string | null;
+    skip?: number;
+    take?: number;
+  } = {},
+) {
+  const sql = Prisma.sql;
+  const access = requestAccess(actor);
+  const branches = access.departments.map(
+    ({ siteId, departmentId }) => sql`(
+    d."siteId" = ${siteId}::uuid
+    ${departmentId ? sql`AND d.id = ${departmentId}::uuid` : Prisma.empty}
+  )`,
+  );
+  if (access.requesterId)
+    branches.push(sql`r."requesterId" = ${access.requesterId}::uuid`);
+  const scope = access.global
+    ? sql`TRUE`
+    : branches.length
+      ? sql`(${Prisma.join(branches, " OR ")})`
+      : sql`FALSE`;
+  const { status, priority, q, skip = 0, take = 0 } = filters;
+  const search = q ? `%${q}%` : null;
+  const [result] = await tx.$queryRaw<{ ids: string[]; total: number }[]>`
+    WITH eligible AS (
+      SELECT r.id, r."createdAt"
+      FROM "EmployeeRequest" r
+      JOIN "Department" d ON d.id = r."departmentId"
+      JOIN "Employee" e ON e.id = r."requesterId"
+      WHERE ${scope}
+        AND r.status IN ('APPROVED', 'PARTIALLY_FULFILLED')
+        ${status ? sql`AND r.status = ${status}::"RequestStatus"` : Prisma.empty}
+        ${priority ? sql`AND r.priority = ${priority}::"RequestPriority"` : Prisma.empty}
+        ${
+          search
+            ? sql`AND (r.reason ILIKE ${search} OR e."displayName" ILIKE ${search} OR EXISTS (
+          SELECT 1 FROM "RequestLine" l JOIN "Item" i ON i.id = l."itemId"
+          WHERE l."requestId" = r.id AND i.sku ILIKE ${search}
+        ))`
+            : Prisma.empty
+        }
+        AND EXISTS (
+          SELECT 1 FROM "RequestLine" l
+          WHERE l."requestId" = r.id
+            AND l.approved > COALESCE((
+              SELECT SUM(f.quantity) FROM "Fulfillment" f WHERE f."requestLineId" = l.id
+            ), 0)
+            AND EXISTS (
+              SELECT 1 FROM "PurchaseRequestLine" p
+              JOIN "PurchaseOrderLine" o ON o."requestLineId" = p.id
+              JOIN "ReceiptLine" n ON n."orderLineId" = o.id
+              WHERE p."employeeRequestLineId" = l.id
+                AND n.accepted > COALESCE((
+                  SELECT SUM(c.accepted) FROM "ReceiptCorrectionLine" c WHERE c."receiptLineId" = n.id
+                ), 0)
+            )
+        )
+    )
+    SELECT ARRAY(SELECT id FROM eligible ORDER BY "createdAt" DESC, id DESC LIMIT ${take} OFFSET ${skip}) AS ids,
+           (SELECT COUNT(*)::int FROM eligible) AS total
+  `;
+  return result;
 }
 
 function availableAssets(
@@ -251,29 +313,26 @@ export class EmployeeRequestService {
   constructor(private readonly database: Database) {}
 
   async overview(actor: Principal) {
-    if (!actor.grants.some((grant) => grant.role.code === "HR" && grant.siteId))
-      throw new ForbiddenException("An HR grant is required.");
-    const scoped = requestScope({
-      ...actor,
-      grants: actor.grants.filter((grant) => grant.role.code === "HR"),
-    });
+    const hr = requestActor(actor, "hr");
+    const scoped = requestScope(hr);
     const queries: Prisma.EmployeeRequestWhereInput[] = [
       { status: "SUBMITTED" },
       requestQueue("FULFILL"),
       requestQueue("PROCUREMENT"),
-      requestQueue("RECEIVED"),
       { status: "FULFILLED" },
     ];
-    const [review, fulfillment, procurement, received, fulfilled] =
-      await this.database.client.$transaction(
-        queries.map((query) =>
-          this.database.client.employeeRequest.count({
-            where: { AND: [scoped, query] },
-          }),
-        ),
-        { isolationLevel: "RepeatableRead" },
-      );
-    return { review, fulfillment, procurement, received, fulfilled };
+    return this.database.client.$transaction(
+      async (tx) => {
+        const [review, fulfillment, procurement, fulfilled] = await Promise.all(
+          queries.map((query) =>
+            tx.employeeRequest.count({ where: { AND: [scoped, query] } }),
+          ),
+        );
+        const { total: received } = await receivedPage(tx, hr);
+        return { review, fulfillment, procurement, received, fulfilled };
+      },
+      { isolationLevel: "RepeatableRead" },
+    );
   }
 
   async availability(
@@ -367,6 +426,31 @@ export class EmployeeRequestService {
       "request queue",
     );
     const q = query.q ? text(query.q, "search", 120) : null;
+    if (queue === "RECEIVED") {
+      return this.database.client.$transaction(
+        async (tx) => {
+          const result = await receivedPage(tx, actor, {
+            status,
+            priority,
+            q,
+            skip,
+            take,
+          });
+          const records = await tx.employeeRequest.findMany({
+            where: { AND: [requestScope(actor), { id: { in: result.ids } }] },
+            include: requestDetails,
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          });
+          return {
+            items: records.map((record) => serialize(record, actor)),
+            total: result.total,
+            page,
+            pageSize,
+          };
+        },
+        { isolationLevel: "RepeatableRead" },
+      );
+    }
     const where: Prisma.EmployeeRequestWhereInput = {
       AND: [
         requestScope(actor),

@@ -1,4 +1,4 @@
-﻿# HR resource request enhancement
+# HR resource request enhancement
 
 ## Existing coverage and extension
 
@@ -18,9 +18,9 @@ These are proposed workflow rules for stakeholder validation. The original appro
 | ID | Story | Acceptance |
 | --- | --- | --- |
 | HR-01 | As an employee, I can request equipment or consumables with quantities, reasons, priority, notes, and desired date. | Old rows default to Standard. Drafts are editable by the employee. Activity, decisions, order quantities, and handovers remain traceable. |
-| HR-02 | As scoped HR, I can review a request and check live stock before deciding. | Scope checks deny different departments/sites. Review requires a reason and an independent applicant. The request returns approved, rejected, or remaining quantities. |
+| HR-02 | As scoped HR, I can review a request and check live stock before deciding. | The HR dashboard, queue, request detail, and actions use the same HR grants for mixed-role accounts. Scope checks deny different departments/sites. Review requires a reason and an independent applicant. The request returns approved, rejected, or remaining quantities. |
 | HR-03 | As scoped HR, I can use existing assignment and issue operations. | Valid serialized stock can be assigned once. A consumable can be partially issued. A second or conflicting post cannot exceed current stock or approved quantity. Employees acknowledge their own serialized handovers. |
-| HR-04 | As scoped HR, I can send uncovered demand to purchasing and return to open requests after a receipt. | Linked requests use existing procurement approval, buying, and receiving. Accepted receipts notify HR and surface open requests. Net receipt totals and live availability govern the next action. |
+| HR-04 | As scoped HR, I can send uncovered demand to purchasing and return to open requests after a receipt. | Linked requests use existing procurement approval, buying, and receiving. Accepted receipts notify HR. The receipt queue includes an open request only when the same line has fulfillment remaining and at least one positive net accepted receipt after corrections. Live availability governs the next action. |
 | HR-05 | As an employee or scoped HR reviewer, I receive relevant notifications and can revisit the underlying request. | Employee decisions and handovers are owner-only. Submitted requests and linked receipts notify eligible HR reviewers. Audit events remain in the existing audit service. |
 
 ```mermaid
@@ -42,9 +42,10 @@ flowchart LR
 | Contract | Behavior |
 | --- | --- |
 | `GET /api/v1/custody/hr-overview` | HR-only counts for review, fulfillment, linked procurement, open after receipt, and fulfilled requests. Approval and receipt queues can overlap. |
-| `GET /api/v1/custody/requests` | Adds priority and the FULFILL, PROCUREMENT, and RECEIVED queue filters. RECEIVED means a linked accepted receipt was posted on an open request. It does not represent stock reserved for that request. |
+| `GET /api/v1/custody/requests` | Supports priority and the FULFILL, PROCUREMENT, and RECEIVED queue filters. RECEIVED requires a still-unfulfilled line with positive net accepted receipts after reversals or returns. It represents receipt history rather than reserved stock. |
 | `POST /api/v1/custody/requests` and draft PATCH | Accept `priority` (STANDARD, HIGH, URGENT) and optional `notes` up to 1,000 characters. Existing clients may omit both. |
 | `GET /api/v1/custody/requests/:id/availability` | Requires request visibility and scoped location authority. Provide `lineId` and `locationId`. Returns the current serviceable or consumable count and paginated serialized choices when authorized to fulfill an approved request. |
+| HR desk context | Use `desk=hr` on the existing request list, detail, availability, review, fulfillment and procure endpoints, and on permitted locations. Only the user's HR grants contribute. The dashboard applies that same scope without a query parameter. |
 | Existing actions, fulfill and procure endpoints | Add only scoped HR permissions for review and request-bound operations. Existing procurement and custody entry points and transaction guarantees continue. |
 | `GET /api/v1/insights/inbox` | Adds a route discriminator for resource request notifications. Deep links are still subject to request authorization. |
 

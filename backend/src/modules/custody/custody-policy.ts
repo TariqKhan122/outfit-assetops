@@ -38,25 +38,49 @@ export function directoryDepartments(
   );
 }
 
+export function requestActor(actor: Principal, desk: unknown) {
+  if (desk === undefined) return actor;
+  const grants = actor.grants.filter(
+    ({ role, siteId, locationId }) =>
+      role.code === "HR" && siteId && !locationId,
+  );
+  if (desk !== "hr" || !grants.length)
+    throw new ForbiddenException(
+      "A scoped HR grant is required for this desk.",
+    );
+  return { ...actor, grants };
+}
+
+export function requestAccess(actor: Principal) {
+  return {
+    global: isGlobalAdmin(actor),
+    requesterId: ownEmployee(actor, actor.employeeId) ? actor.employeeId : null,
+    departments: actor.grants.flatMap(
+      ({ siteId, departmentId, locationId, role }) => {
+        const hr = role.code === "HR";
+        if (
+          !siteId ||
+          (hr ? locationId : !custodyReaders.some((code) => code === role.code))
+        )
+          return [];
+        return [{ siteId, departmentId, drafts: !hr }];
+      },
+    ),
+  };
+}
+
 export function requestScope(
   actor: Principal,
 ): Prisma.EmployeeRequestWhereInput {
-  if (isGlobalAdmin(actor)) return {};
-  const branches: Prisma.EmployeeRequestWhereInput[] = [
-    ...(ownEmployee(actor, actor.employeeId)
-      ? [{ requesterId: actor.employeeId ?? undefined }]
-      : []),
-    ...directoryDepartments(actor, custodyReaders).map((department) => ({
-      department,
-    })),
-    ...directoryDepartments(
-      { ...actor, grants: actor.grants.filter((grant) => !grant.locationId) },
-      ["HR"],
-    ).map((department) => ({
-      department,
-      status: { not: "DRAFT" as const },
-    })),
-  ];
+  const access = requestAccess(actor);
+  if (access.global) return {};
+  const branches: Prisma.EmployeeRequestWhereInput[] = access.departments.map(
+    ({ siteId, departmentId, drafts }) => ({
+      department: { siteId, ...(departmentId ? { id: departmentId } : {}) },
+      ...(drafts ? {} : { status: { not: "DRAFT" as const } }),
+    }),
+  );
+  if (access.requesterId) branches.push({ requesterId: access.requesterId });
   return branches.length ? { OR: branches } : { id: { in: [] } };
 }
 

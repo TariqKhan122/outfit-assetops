@@ -72,6 +72,7 @@ export function HrWorkspace({ initialRequest }: { initialRequest?: string }) {
       <EmployeeRequests
         key={queue + (selected ?? "")}
         employee={false}
+        hrDesk
         initialRequest={selected}
         initialQueue={queue}
         onChange={() => setRevision((value) => value + 1)}
