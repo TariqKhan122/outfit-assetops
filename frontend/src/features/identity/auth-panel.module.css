@@ -148,7 +148,14 @@
 .card button[type="button"] {
   color: #04765b;
 }
-.card a {
+.card > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-top: 0.75rem;
+  font-weight: 600;
+}
+.card form a {
   justify-self: end;
   margin-top: -0.25rem;
 }
