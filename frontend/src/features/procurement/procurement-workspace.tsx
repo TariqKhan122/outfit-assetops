@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Identity } from "../identity/session";
-import { Feedback } from "../inventory/inventory-ui";
+
 import { OrdersView } from "./orders-view";
 import { type Department, useChoicePages } from "./procurement-model";
 import { RequestsView } from "./requests-view";
@@ -13,7 +13,11 @@ export function ProcurementWorkspace({
   grants: Identity["grants"];
 }) {
   const [view, setView] = useState<"requests" | "orders">("requests");
-  const departments = useChoicePages<Department>("/procurement/departments");
+  const [revision, retry] = useState(0);
+  const departments = useChoicePages<Department>(
+    "/procurement/departments",
+    revision,
+  );
   const canViewOrders = grants.some(({ role }) =>
     ["ADMIN", "PROCUREMENT", "MANAGER", "INVENTORY", "AUDITOR"].includes(role),
   );
@@ -37,7 +41,23 @@ export function ProcurementWorkspace({
           </button>
         )}
       </nav>
-      <Feedback result={departments} />
+      {!departments && (
+        <p className="loading-records" role="status">
+          Loading department options...
+        </p>
+      )}
+      {departments?.error && (
+        <div className="action-row error-text" role="alert">
+          <span>Could not load department options. {departments.error}</span>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => retry((n) => n + 1)}
+          >
+            Retry departments
+          </button>
+        </div>
+      )}
       {view === "requests" ? (
         <RequestsView departments={departments?.items ?? []} />
       ) : (

@@ -2,7 +2,7 @@
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { type CatalogRow, type Page, useData } from "../inventory/model";
-import { describeError, requestJson } from "../identity/api-client";
+import { ApiError, describeError, requestJson } from "../identity/api-client";
 
 export type Department = {
   id: string;
@@ -172,9 +172,10 @@ export function dateLabel(value: string | null | undefined) {
   return value?.slice(0, 10) || "—";
 }
 
-export function useChoicePages<T>(path: string | null) {
+export function useChoicePages<T>(path: string | null, revision = 0) {
   const [result, setResult] = useState<{
     path: string;
+    revision: number;
     items?: T[];
     error?: string;
   }>();
@@ -183,22 +184,40 @@ export function useChoicePages<T>(path: string | null) {
     const endpoint = path;
     const controller = new AbortController();
     async function load() {
+      // A replaced effect may already be cancelled before the first page starts.
+      await Promise.resolve();
       const items: T[] = [];
       for (let page = 1; page <= 10000; page += 1) {
-        const next = await requestJson<Page<T>>(
-          `${endpoint}${endpoint.includes("?") ? "&" : "?"}pageSize=100&page=${page}`,
-          { signal: controller.signal },
-        );
+        if (controller.signal.aborted) return;
+        const fetchPage = () =>
+          requestJson<Page<T>>(
+            `${endpoint}${endpoint.includes("?") ? "&" : "?"}pageSize=100&page=${page}`,
+            { signal: controller.signal },
+          );
+        const next = await fetchPage().catch((error: unknown) => {
+          // Retry a transient server or connection failure once, never an authorization error.
+          if (
+            !controller.signal.aborted &&
+            (error instanceof TypeError ||
+              (error instanceof ApiError &&
+                [500, 502, 503, 504].includes(error.status)))
+          )
+            return fetchPage();
+          throw error;
+        });
         items.push(...next.items);
         if (page * next.pageSize >= next.total) break;
       }
-      if (!controller.signal.aborted) setResult({ path: endpoint, items });
+      if (!controller.signal.aborted)
+        setResult({ path: endpoint, revision, items });
     }
     load().catch((reason: unknown) => {
       if (!controller.signal.aborted)
-        setResult({ path: endpoint, error: describeError(reason) });
+        setResult({ path: endpoint, revision, error: describeError(reason) });
     });
     return () => controller.abort();
-  }, [path]);
-  return result?.path === path ? result : undefined;
+  }, [path, revision]);
+  return result?.path === path && result.revision === revision
+    ? result
+    : undefined;
 }
