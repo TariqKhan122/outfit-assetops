@@ -92,3 +92,15 @@ jobs:
           docker exec ${{ job.services.postgres.id }} createdb -U outfit_test outfit_insights_test
           DATABASE_URL="$TEST_DATABASE_URL" npm --prefix backend run db:migrate
           npm --prefix backend run test:insights
+
+  delivery-images:
+    if: github.ref == 'refs/heads/release/phase-10-delivery' || github.base_ref == 'release/phase-10-delivery'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build private delivery images
+        run: |
+          docker build -f deploy/api.Dockerfile -t outfit-assetops-api .
+          docker build -f deploy/api.Dockerfile --target migrate -t outfit-assetops-migrate .
+          docker build -f deploy/web.Dockerfile -t outfit-assetops-web .

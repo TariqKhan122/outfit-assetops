@@ -1,0 +1,22 @@
+[Unit]
+Description=Outfit AssetOps API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=assetops-api
+Group=assetops-api
+WorkingDirectory=/srv/assetops/current/backend
+EnvironmentFile=/etc/assetops/api.env
+ExecStart=/usr/local/bin/node dist/main.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

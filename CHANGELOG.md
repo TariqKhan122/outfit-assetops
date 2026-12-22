@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add deployment configuration, recovery procedures, role-based operating guides and the final acceptance checklist.
+
 - Require a recount when the membership of a physical stock snapshot changes.
 - Add keyboard navigation, page titles, browser security headers, and expanded automated hardening checks.
 - Reduce session lookups and inventory page work while preserving scoped, exact results.

@@ -8,6 +8,12 @@ Outfit AssetOps is Consultancy Outfit's planned internal system for equipment cu
 - [Discovery decision register](docs/discovery/decision-log.md)
 - [Risk register](docs/discovery/risk-register.md)
 - [Architecture](docs/architecture/overview.md)
+- [Deployment and recovery](docs/operations/deployment.md)
+- [Administrator guide](docs/operations/administrator.md)
+- [End-user manual](docs/operations/user-guide.md)
+- [Evaluator walkthrough](docs/operations/evaluator.md)
+- [API reference](docs/api/README.md)
+- [Final verification and release gates](docs/qa/phase-10.md)
 
 ## Local development
 
@@ -30,7 +36,7 @@ The apps use local defaults. For overrides, copy backend/.env.example to backend
 
 ## PostgreSQL and accounts
 
-Provision a PostgreSQL 15+ database for development. Copy the backend environment example and set DATABASE_URL to that database. Use the example's APP_ORIGIN when opening the local web server. Apply migrations and build the API.
+Provision PostgreSQL 17 to match the hosted CI baseline. Copy the backend environment example and set DATABASE_URL to that database. Use the example's APP_ORIGIN when opening the local web server. Apply migrations and build the API.
 
 ```sh
 npm --prefix backend run db:migrate
