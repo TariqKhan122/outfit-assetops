@@ -12,3 +12,15 @@ export function canViewDirectory(user: Identity) {
     ["ADMIN", "EMPLOYEE", "AUDITOR", "INVENTORY", "MANAGER"].includes(role),
   );
 }
+
+export function canViewStock(user: Identity) {
+  return user.grants.some(
+    ({ role, siteId, departmentId, locationId }) =>
+      (role === "ADMIN" && !siteId && !departmentId && !locationId) ||
+      (siteId &&
+        !departmentId &&
+        ["INVENTORY", "MANAGER", "AUDITOR", "PROCUREMENT", "IT"].includes(
+          role,
+        )),
+  );
+}

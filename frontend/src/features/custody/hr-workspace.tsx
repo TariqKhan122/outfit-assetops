@@ -6,48 +6,27 @@ import { useData } from "../inventory/model";
 import { WorkspaceIcon } from "../workspace/icons";
 import { EmployeeRequests } from "./employee-requests";
 
-const queues = [
-  { field: "review", key: "REVIEW", label: "Awaiting review", icon: "orders" },
-  {
-    field: "fulfillment",
-    key: "FULFILL",
-    label: "Awaiting fulfillment",
-    icon: "custody",
-  },
-  {
-    field: "procurement",
-    key: "PROCUREMENT",
-    label: "Linked procurement",
-    icon: "inventory",
-  },
-  {
-    field: "received",
-    key: "RECEIVED",
-    label: "Open after receipt",
-    icon: "stock",
-  },
-  {
-    field: "fulfilled",
-    key: "FULFILLED",
-    label: "Fulfilled requests",
-    icon: "home",
-  },
-] as const;
+import { queues, type QueueCounts } from "./queues";
 
-export function HrWorkspace({ initialRequest }: { initialRequest?: string }) {
-  const [queue, setQueue] = useState("");
+export function HrWorkspace({
+  initialRequest,
+  initialQueue,
+}: {
+  initialRequest?: string;
+  initialQueue?: string;
+}) {
+  const [queue, setQueue] = useState(
+    queues.find((q) => q.key === initialQueue)?.key ?? "",
+  );
   const [selected, setSelected] = useState(initialRequest);
   const [revision, setRevision] = useState(0);
-  const summary = useData<Record<(typeof queues)[number]["field"], number>>(
-    "/custody/hr-overview",
-    revision,
-  );
+  const summary = useData<QueueCounts>("/custody/hr-overview", revision);
   return (
     <>
       <section aria-label="HR request queues">
         <Feedback result={summary} />
         {summary?.data && (
-          <div className="dashboard-kpis">
+          <div className="dashboard-kpis" data-count={queues.length}>
             {queues.map(({ field, key, label, icon }) => (
               <button
                 type="button"

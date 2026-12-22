@@ -5,7 +5,11 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, useRef, useState } from "react";
 import { SignOut } from "../identity/session-form";
 import type { Identity } from "../identity/session";
-import { canManageAccess, canViewDirectory } from "./account-policy";
+import {
+  canViewStock,
+  canManageAccess,
+  canViewDirectory,
+} from "./account-policy";
 import { ConfirmationProvider } from "./confirmation";
 import { BrandMark, WorkspaceIcon } from "./icons";
 
@@ -63,15 +67,7 @@ export function WorkspaceFrame({
   const rail = useRef<HTMLElement>(null);
   const mobileToggle = useRef<HTMLButtonElement>(null);
   const roles = [...new Set(user.grants.map(({ role }) => role))];
-  const canStock = user.grants.some(
-    ({ role, siteId, departmentId, locationId }) =>
-      (role === "ADMIN" && !siteId && !departmentId && !locationId) ||
-      (siteId &&
-        !departmentId &&
-        ["INVENTORY", "MANAGER", "AUDITOR", "PROCUREMENT", "IT"].includes(
-          role,
-        )),
-  );
+  const canStock = canViewStock(user);
   const canMaintain = roles.some((role) =>
     ["ADMIN", "EMPLOYEE", "INVENTORY", "MANAGER", "IT", "AUDITOR"].includes(
       role,

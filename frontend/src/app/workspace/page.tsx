@@ -1,4 +1,8 @@
-﻿import { readIdentity } from "../../features/identity/session";
+import {
+  canManageAccess,
+  canViewStock,
+} from "../../features/workspace/account-policy";
+import { readIdentity } from "../../features/identity/session";
 import { OperationsDashboard } from "../../features/workspace/dashboard";
 
 export const metadata = { title: "Workspace" };
@@ -13,7 +17,15 @@ export default async function Workspace() {
       className="inventory-shell dashboard-shell"
     >
       <OperationsDashboard
-        roles={[...new Set(user.grants.map(({ role }) => role))]}
+        canManage={canManageAccess(user)}
+        canStock={canViewStock(user)}
+        roles={[
+          ...new Set(
+            user.grants
+              .filter((g) => g.role !== "HR" || g.siteId)
+              .map(({ role }) => role),
+          ),
+        ]}
       />
     </main>
   );
