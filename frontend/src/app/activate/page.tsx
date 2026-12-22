@@ -6,7 +6,7 @@ export const metadata = { title: "Activate account" };
 
 export default function Activate() {
   return (
-    <AccountShell title="Set your password">
+    <AccountShell authentication title="Set your password">
       <p>Enter the access code provided by your administrator.</p>
       <SessionForm mode="redeem-access" />
       <Link href="/sign-in">Back to sign in</Link>

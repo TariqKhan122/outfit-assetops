@@ -44,8 +44,19 @@ test("signs in through the web session boundary and protects directory access on
     page.getByRole("cell", { name: `Fixture ${code}`, exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: `Edit Fixture ${code}` }).click();
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Archive record" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Go back" })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Archive record" }),
+  ).toBeFocused();
+  await page.getByRole("button", { name: "Archive record" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Confirm action" })
+    .click();
   await expect(page.getByRole("button", { name: "Close editor" })).toHaveCount(
     0,
   );
@@ -62,6 +73,7 @@ test("signs in through the web session boundary and protects directory access on
     /^[A-Za-z0-9_-]{43}$/,
   );
   await page.getByRole("button", { name: "Hide code" }).click();
+  await page.getByLabel("Account menu").click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await page.goto("/workspace");

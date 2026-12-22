@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmation } from "../workspace/confirmation";
+
 import { type FormEvent, useState } from "react";
 import { describeError, sendJson } from "../identity/api-client";
 import {
@@ -234,6 +236,7 @@ function SubmitOpening({
 }
 
 function BatchReview({ batch, saved }: { batch: Batch; saved: () => void }) {
+  const confirm = useConfirmation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function review(event: FormEvent<HTMLFormElement>) {
@@ -245,7 +248,7 @@ function BatchReview({ batch, saved }: { batch: Batch; saved: () => void }) {
     const { note } = Object.fromEntries(new FormData(event.currentTarget));
     if (
       decision === "APPROVE" &&
-      !window.confirm("Approve and post these opening records?")
+      !(await confirm("Approve and post these opening records?"))
     )
       return;
     setBusy(true);

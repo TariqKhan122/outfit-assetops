@@ -7,6 +7,15 @@ async function signIn(page: Page, account: string, password: string) {
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/workspace$/);
+  const mobileNavigation = page.getByRole("button", {
+    name: "Open navigation",
+  });
+  if (await mobileNavigation.isVisible()) {
+    await mobileNavigation.click();
+    await expect(
+      page.getByRole("button", { name: "Close navigation" }),
+    ).toHaveAttribute("aria-expanded", "true");
+  }
   await page.getByRole("link", { name: "Open inventory" }).click();
   await expect(
     page.getByRole("heading", { name: "Inventory", exact: true }),
@@ -66,8 +75,11 @@ test("registers a serialized asset through independent opening approval and disp
     await reviewPage
       .getByLabel("Review note")
       .fill("Counted and independently verified");
-    reviewPage.once("dialog", (dialog) => dialog.accept());
     await reviewPage.getByRole("button", { name: "Approve and post" }).click();
+    await reviewPage
+      .getByRole("dialog")
+      .getByRole("button", { name: "Confirm action" })
+      .click();
     await expect(reviewPage.getByText("Review recorded.")).toBeVisible();
   } finally {
     await reviewer.close();

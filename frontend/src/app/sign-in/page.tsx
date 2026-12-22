@@ -9,10 +9,13 @@ export default async function SignIn({
   searchParams: Promise<{ updated?: string }>;
 }) {
   return (
-    <AccountShell title="Sign in">
+    <AccountShell authentication title="Sign in">
       {(await searchParams).updated === "1" && (
         <p role="status">Password saved. Sign in with your new password.</p>
       )}
+      <p className="auth-instruction">
+        Use your business email to access your workspace.
+      </p>
       <SessionForm mode="login" />
     </AccountShell>
   );

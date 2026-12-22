@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmation } from "../workspace/confirmation";
+
 import { type FormEvent, useEffect, useState } from "react";
 import { describeError, sendJson } from "../identity/api-client";
 import {
@@ -28,6 +30,7 @@ export function DirectoryEditor({
   saved: () => void;
   close: () => void;
 }) {
+  const confirm = useConfirmation();
   const [choices, setChoices] = useState<Choices | null>(null);
   const [siteId, setSiteId] = useState(row?.siteId ?? "");
   const [busy, setBusy] = useState(false);
@@ -74,7 +77,7 @@ export function DirectoryEditor({
   }
 
   async function archive() {
-    if (!row || !window.confirm(`Archive ${row.displayName ?? row.name}?`))
+    if (!row || !(await confirm(`Archive ${row.displayName ?? row.name}?`)))
       return;
     setBusy(true);
     setError("");

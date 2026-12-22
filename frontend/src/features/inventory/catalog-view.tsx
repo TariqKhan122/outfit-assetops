@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmation } from "../workspace/confirmation";
+
 import { type FormEvent, useState } from "react";
 import { describeError, sendJson } from "../identity/api-client";
 import {
@@ -293,6 +295,7 @@ export function CatalogView({
   canWriteVendors: boolean;
   canReadVendors: boolean;
 }) {
+  const confirm = useConfirmation();
   const [kind, setKind] = useState<Kind>("items");
   const [filters, setFilters] = useState("");
   const [page, setPage] = useState(1);
@@ -316,7 +319,7 @@ export function CatalogView({
     setNotice(message);
   }
   async function archive(row: CatalogRow) {
-    if (!window.confirm(`Archive ${row.name}?`)) return;
+    if (!(await confirm(`Archive ${row.name}?`))) return;
     setBusy(true);
     setError("");
     try {

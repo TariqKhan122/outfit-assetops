@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmation } from "../workspace/confirmation";
+
 import { useState } from "react";
 import { ApiError, sendJson } from "../identity/api-client";
 import { Feedback, ItemStatus } from "../inventory/inventory-ui";
@@ -348,6 +350,7 @@ function CorrectionEditor({
   close: () => void;
   saved: () => void;
 }) {
+  const confirm = useConfirmation();
   const form = useFormAction();
   const operationKey = useOperationKey();
   return (
@@ -392,7 +395,7 @@ function CorrectionEditor({
               reason: fields.get("reason"),
               lines,
             };
-            if (!window.confirm("Post this compensating receipt correction?"))
+            if (!(await confirm("Post this compensating receipt correction?")))
               return;
             await sendJson(
               `/procurement/receipts/${receipt.id}/corrections`,

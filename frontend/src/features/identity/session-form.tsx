@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ComponentProps, useId, useState } from "react";
 
 type Mode = "login" | "redeem-access" | "change-password";
 
@@ -18,6 +18,30 @@ const failures: Record<number, string> = {
   409: "Your account changed. Sign in again.",
   429: "Too many attempts. Try again later.",
 };
+
+function PasswordField({
+  label,
+  ...props
+}: ComponentProps<"input"> & { label: string }) {
+  const id = useId();
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="password-field">
+      <label htmlFor={id}>{label}</label>
+      <div className="password-control">
+        <input {...props} id={id} type={visible ? "text" : "password"} />
+        <button
+          type="button"
+          className="secondary"
+          aria-label={`${visible ? "Hide" : "Show"} ${label.toLowerCase()}`}
+          onClick={() => setVisible(!visible)}
+        >
+          {visible ? "Hide" : "Show"}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export function SessionForm({ mode }: { mode: Mode }) {
   const router = useRouter();
@@ -73,42 +97,33 @@ export function SessionForm({ mode }: { mode: Mode }) {
         </label>
       )}
       {mode === "redeem-access" && (
-        <label>
-          Access code{" "}
-          <input
-            type="password"
-            name="token"
-            autoComplete="off"
-            minLength={43}
-            maxLength={43}
-            required
-          />
-        </label>
+        <PasswordField
+          label="Access code"
+          name="token"
+          autoComplete="off"
+          minLength={43}
+          maxLength={43}
+          required
+        />
       )}
       {mode === "change-password" && (
-        <label>
-          Current password{" "}
-          <input
-            type="password"
-            name="currentPassword"
-            autoComplete="current-password"
-            maxLength={128}
-            required
-          />
-        </label>
-      )}
-      <label>
-        {mode === "login" ? "Password" : "New password"}
-        <input
-          type="password"
-          name={mode === "change-password" ? "newPassword" : "password"}
-          autoComplete={mode === "login" ? "current-password" : "new-password"}
-          minLength={mode === "login" ? undefined : 12}
+        <PasswordField
+          label="Current password"
+          name="currentPassword"
+          autoComplete="current-password"
           maxLength={128}
           required
-          aria-describedby={mode === "login" ? undefined : "password-length"}
         />
-      </label>
+      )}
+      <PasswordField
+        label={mode === "login" ? "Password" : "New password"}
+        name={mode === "change-password" ? "newPassword" : "password"}
+        autoComplete={mode === "login" ? "current-password" : "new-password"}
+        minLength={mode === "login" ? undefined : 12}
+        maxLength={128}
+        required
+        aria-describedby={mode === "login" ? undefined : "password-length"}
+      />
       {mode !== "login" && (
         <p id="password-length">Use at least 12 characters.</p>
       )}

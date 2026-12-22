@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmation } from "../workspace/confirmation";
+
 import Link from "next/link";
 import { useState } from "react";
 import { sendJson } from "../identity/api-client";
@@ -218,6 +220,7 @@ function RequestDetail({
   refresh: (message: string) => void;
   edit: () => void;
 }) {
+  const confirm = useConfirmation();
   const [active, setActive] = useState<{
     kind: "issue" | "shortage";
     line: RequestLine;
@@ -384,9 +387,9 @@ function RequestDetail({
               if (!value) return;
               if (
                 value === "CANCEL" &&
-                !window.confirm(
+                !(await confirm(
                   "Cancel the remaining request quantity? Issued items will stay in custody.",
-                )
+                ))
               )
                 return;
               await sendJson(

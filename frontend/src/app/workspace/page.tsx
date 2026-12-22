@@ -1,9 +1,8 @@
-import Link from "next/link";
-import { UserAdmin } from "../../features/identity/user-admin";
-import { AccountShell } from "../../features/identity/account-shell";
-import { SessionForm, SignOut } from "../../features/identity/session-form";
+﻿import { UserAdmin } from "../../features/identity/user-admin";
+import { SessionForm } from "../../features/identity/session-form";
 import { readIdentity } from "../../features/identity/session";
 import { DirectoryView } from "../../features/directory/directory-view";
+import { OperationsDashboard } from "../../features/workspace/dashboard";
 
 export const metadata = { title: "Workspace" };
 
@@ -16,56 +15,35 @@ export default async function Workspace() {
       role === "ADMIN" && !siteId && !departmentId && !locationId,
   );
   return (
-    <AccountShell title="Workspace">
-      <div className="account-summary">
-        <span>{user.email}</span>
-        {roles.length > 0 && (
-          <Link href="/workspace/inventory">Open inventory</Link>
-        )}
-        {roles.length > 0 && (
-          <Link href="/workspace/procurement">Open procurement</Link>
-        )}
-        {roles.length > 0 && (
-          <Link href="/workspace/custody">Employee requests and custody</Link>
-        )}
-        {(canManage ||
-          user.grants.some(
-            ({ role, siteId, departmentId }) =>
-              siteId &&
-              !departmentId &&
-              ["INVENTORY", "MANAGER", "AUDITOR", "PROCUREMENT", "IT"].includes(
-                role,
-              ),
-          )) && <Link href="/workspace/stock-control">Stock control</Link>}
-        <SignOut />
-        <Link href="/workspace/insights">Insights and reports</Link>
-        <Link href="/workspace/insights?view=inbox">Notifications</Link>
-        {roles.some((role) =>
-          [
-            "ADMIN",
-            "EMPLOYEE",
-            "INVENTORY",
-            "MANAGER",
-            "IT",
-            "AUDITOR",
-          ].includes(role),
-        ) && (
-          <Link href="/workspace/maintenance">Maintenance and lifecycle</Link>
-        )}
-      </div>
-      {roles.length ? (
-        <p>Roles: {roles.map((role) => role.toLowerCase()).join(", ")}</p>
-      ) : (
-        <p>Your administrator has yet to assign a role.</p>
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="inventory-shell dashboard-shell"
+    >
+      <OperationsDashboard roles={roles} />
+      {!roles.length && (
+        <p className="empty-message">
+          Your administrator has yet to assign a role.
+        </p>
       )}
-      {roles.some((role) =>
-        ["ADMIN", "EMPLOYEE", "AUDITOR", "INVENTORY", "MANAGER"].includes(role),
-      ) && <DirectoryView canManage={canManage} />}
-      {canManage && <UserAdmin currentUserId={user.id} />}
-      <details>
-        <summary>Change password</summary>
-        <SessionForm mode="change-password" />
-      </details>
-    </AccountShell>
+      <section
+        className="panel account-panel workspace-account"
+        id="account-settings"
+        aria-labelledby="workspace-account-heading"
+      >
+        <h2 id="workspace-account-heading">Account settings</h2>
+        <p>{user.email}</p>
+        <details>
+          <summary>Change password</summary>
+          <SessionForm mode="change-password" />
+        </details>
+        {canManage && <UserAdmin currentUserId={user.id} />}
+        {roles.some((role) =>
+          ["ADMIN", "EMPLOYEE", "AUDITOR", "INVENTORY", "MANAGER"].includes(
+            role,
+          ),
+        ) && <DirectoryView canManage={canManage} />}
+      </section>
+    </main>
   );
 }

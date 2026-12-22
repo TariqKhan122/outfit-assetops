@@ -178,11 +178,14 @@ function FacetField({
 export function InsightsWorkspace({
   user,
   initialInbox,
+  initialMetric,
 }: {
   user: Identity;
   initialInbox: boolean;
+  initialMetric?: string;
 }) {
   const [view, setView] = useState(initialInbox ? "inbox" : "dashboard");
+  const [drillDown, setDrillDown] = useState(initialMetric);
   const [report, setReport] = useState("");
   const [filters, setFilters] = useState("");
   const [page, setPage] = useState(1);
@@ -200,16 +203,23 @@ export function InsightsWorkspace({
       ["INVENTORY", "MANAGER", "IT", "PROCUREMENT"].includes(g.role),
     );
   const options = useData<{ report: string; statuses: string[] }[]>(
-    view === "reports" ? `${root}/reports` : null,
+    view === "reports" || drillDown ? `${root}/reports` : null,
   );
-  const chosen = report || options?.data?.[0]?.report || "";
-  const query = `page=${page}&${filters}`;
-  const current = new URLSearchParams(filters);
   const dashboard = useData<Dashboard>(
-    view === "dashboard" ? `${root}/dashboard` : null,
+    view === "dashboard" || drillDown ? `${root}/dashboard` : null,
   );
+  const metric = dashboard?.data?.metrics.find(({ key }) => key === drillDown);
+  const activeView = metric ? "reports" : view;
+  const chosen = metric?.report || report || options?.data?.[0]?.report || "";
+  const effectiveFilters = metric
+    ? new URLSearchParams(metric.filters).toString()
+    : filters;
+  const query = `page=${page}&${effectiveFilters}`;
+  const current = new URLSearchParams(effectiveFilters);
   const rows = useData<Page<RecordRow> & { totals: Money[] }>(
-    view === "reports" && chosen ? `${root}/reports/${chosen}?${query}` : null,
+    activeView === "reports" && chosen
+      ? `${root}/reports/${chosen}?${query}`
+      : null,
   );
   const audit = useData<Page<Audit>>(
     view === "audit" ? `${root}/audit?${query}` : null,
@@ -223,7 +233,7 @@ export function InsightsWorkspace({
     view === "runs" ? `${root}/reminder-runs?${query}` : null,
   );
   const facets = useData<(Facet & { dimension: string })[]>(
-    view === "reports" && chosen ? `${root}/facets/${chosen}` : null,
+    activeView === "reports" && chosen ? `${root}/facets/${chosen}` : null,
   );
 
   function show(
@@ -231,6 +241,7 @@ export function InsightsWorkspace({
     selected = "",
     settings: Record<string, string> = {},
   ) {
+    setDrillDown(undefined);
     setView(next);
     setReport(selected);
     setFilters(new URLSearchParams(settings).toString());
@@ -244,6 +255,11 @@ export function InsightsWorkspace({
     for (const [key, value] of new FormData(event.currentTarget))
       if (typeof value === "string" && value.trim())
         values.set(key, value.trim());
+    if (activeView === "reports") {
+      setDrillDown(undefined);
+      setView("reports");
+      setReport(chosen);
+    }
     setFilters(values.toString());
     setPage(1);
     setFeedback(undefined);
@@ -253,7 +269,7 @@ export function InsightsWorkspace({
     setBusy(true);
     setFeedback(undefined);
     try {
-      const response = await fetch(`/api/v1${path}?${filters}`, {
+      const response = await fetch(`/api/v1${path}?${effectiveFilters}`, {
         cache: "no-store",
       });
       if (!response.ok) {
@@ -315,7 +331,7 @@ export function InsightsWorkspace({
           <button
             key={tab}
             type="button"
-            aria-pressed={view === tab}
+            aria-pressed={activeView === tab}
             onClick={() => show(tab)}
           >
             {title}
@@ -330,7 +346,7 @@ export function InsightsWorkspace({
           {feedback.text}
         </p>
       )}
-      {view === "dashboard" && (
+      {activeView === "dashboard" && (
         <>
           <section className="inventory-section">
             <h2>Operations overview</h2>
@@ -389,7 +405,7 @@ export function InsightsWorkspace({
           )}
         </>
       )}
-      {view === "reports" && (
+      {activeView === "reports" && (
         <section className="inventory-section">
           <h2>Operational reports</h2>
           <Feedback result={options} />
@@ -412,7 +428,7 @@ export function InsightsWorkspace({
                 </select>
               </label>
               <form
-                key={`${chosen}-${filters}`}
+                key={`${chosen}-${effectiveFilters}`}
                 className="inventory-filters"
                 onSubmit={apply}
               >

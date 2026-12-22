@@ -23,7 +23,7 @@ test("reports an employee fault and releases repaired equipment to existing cust
       await page.getByLabel("Password", { exact: true }).fill(password);
       await page.getByRole("button", { name: "Sign in" }).click();
       await page
-        .getByRole("link", { name: "Maintenance and lifecycle" })
+        .getByRole("link", { name: "Maintenance", exact: true })
         .click();
     }
     await employee

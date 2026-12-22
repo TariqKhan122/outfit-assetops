@@ -14,6 +14,13 @@ test("drills from a scoped metric to a report and downloads the selected filter"
   await page.getByLabel("Business email").fill("mira.s@example.test");
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
+  await page
+    .getByRole("region", { name: "Key metrics" })
+    .getByRole("link", { name: /Pending approvals/ })
+    .click();
+  await expect(
+    page.getByRole("combobox", { name: "Report", exact: true }),
+  ).toHaveValue("approvals");
   await page.getByRole("link", { name: "Insights and reports" }).click();
   await page
     .getByRole("button", { name: /Low-stock SKU locations.*View records/ })

@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmation } from "../workspace/confirmation";
+
 import { type FormEvent, useEffect, useState } from "react";
 import {
   activeOptions,
@@ -246,6 +248,7 @@ function GrantEditor({
 }
 
 export function UserAdmin({ currentUserId }: { currentUserId: string }) {
+  const confirm = useConfirmation();
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
@@ -321,7 +324,7 @@ export function UserAdmin({ currentUserId }: { currentUserId: string }) {
       : user.active
         ? "Deactivate"
         : "Reactivate";
-    if (!window.confirm(`${action} ${user.email}?`)) return;
+    if (!(await confirm(`${action} ${user.email}?`))) return;
     setBusy(true);
     setError("");
     try {

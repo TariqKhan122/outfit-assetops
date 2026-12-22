@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmation } from "../workspace/confirmation";
+
 import { useState } from "react";
 import { sendJson } from "../identity/api-client";
 import {
@@ -279,6 +281,7 @@ function OrderDetail({
   refresh: (notice: string) => void;
   selectReceipt: (id: string) => void;
 }) {
+  const confirm = useConfirmation();
   const form = useFormAction();
   const [receiving, setReceiving] = useState(false);
   return (
@@ -370,7 +373,7 @@ function OrderDetail({
               if (!action) return;
               if (
                 action === "CANCEL" &&
-                !window.confirm("Cancel the unreceived order quantities?")
+                !(await confirm("Cancel the unreceived order quantities?"))
               )
                 return;
               await sendJson(
