@@ -1,13 +1,23 @@
 import { expect, test } from "@playwright/test";
 
-test("renders the workspace and live API status without viewport overflow", async ({
+test("redirects visitors to sign-in without viewport overflow", async ({
   page,
 }, testInfo) => {
   await page.goto("/");
   await expect(
     page.getByRole("heading", { name: "Outfit AssetOps" }),
   ).toBeVisible();
-  await expect(page.getByText("Reachable", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await expect(page.getByText("Inventory API")).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Forgot password?" }),
+  ).toHaveAttribute("href", "/activate");
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute(
+    "type",
+    "text",
+  );
+  await page.getByRole("button", { name: "Hide password" }).click();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

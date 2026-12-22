@@ -21,7 +21,7 @@ test("posts a transfer and independently approves a physical variance", async ({
       [reviewer, "mira.s@example.test"],
     ] as const) {
       await page.goto("/sign-in");
-      await page.getByLabel("Business email").fill(email);
+      await page.getByLabel("Work email").fill(email);
       await page.getByLabel("Password", { exact: true }).fill(password);
       await page.getByRole("button", { name: "Sign in" }).click();
       await page.getByRole("link", { name: "Stock control" }).click();

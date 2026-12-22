@@ -86,9 +86,10 @@ export function SessionForm({ mode }: { mode: Mode }) {
     <form onSubmit={submit} className="form-stack">
       {mode === "login" && (
         <label>
-          Business email{" "}
+          Work email{" "}
           <input
             type="email"
+            placeholder="Enter your email"
             name="email"
             autoComplete="username"
             maxLength={254}
@@ -119,6 +120,7 @@ export function SessionForm({ mode }: { mode: Mode }) {
         label={mode === "login" ? "Password" : "New password"}
         name={mode === "change-password" ? "newPassword" : "password"}
         autoComplete={mode === "login" ? "current-password" : "new-password"}
+        placeholder={mode === "login" ? "Enter your password" : undefined}
         minLength={mode === "login" ? undefined : 12}
         maxLength={128}
         required
@@ -127,6 +129,7 @@ export function SessionForm({ mode }: { mode: Mode }) {
       {mode !== "login" && (
         <p id="password-length">Use at least 12 characters.</p>
       )}
+      {mode === "login" && <Link href="/activate">Forgot password?</Link>}
       {feedback && (
         <p role="alert" className="error-text">
           {feedback}
@@ -135,7 +138,6 @@ export function SessionForm({ mode }: { mode: Mode }) {
       <button type="submit" disabled={busy}>
         {busy ? "Please wait…" : labels[mode]}
       </button>
-      {mode === "login" && <Link href="/activate">Use an access code</Link>}
     </form>
   );
 }

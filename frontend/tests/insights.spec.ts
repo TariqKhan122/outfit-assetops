@@ -11,7 +11,7 @@ test("drills from a scoped metric to a report and downloads the selected filter"
   );
   if (!password) return;
   await page.goto("/sign-in");
-  await page.getByLabel("Business email").fill("mira.s@example.test");
+  await page.getByLabel("Work email").fill("mira.s@example.test");
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page

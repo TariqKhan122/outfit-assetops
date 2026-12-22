@@ -13,9 +13,11 @@ test("signs in through the web session boundary and protects directory access on
 
   await page.goto("/workspace");
   await expect(page).toHaveURL(/\/sign-in$/);
-  await page.getByLabel("Business email").fill("samira.q@example.test");
+  await page.getByLabel("Work email").fill("samira.q@example.test");
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/workspace$/);
+  await page.goto("/");
   await expect(page).toHaveURL(/\/workspace$/);
   await page.getByRole("link", { name: "Directory", exact: true }).click();
   await expect(

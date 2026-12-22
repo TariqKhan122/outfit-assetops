@@ -33,7 +33,7 @@ test("keeps every workspace usable across browser profiles with keyboard navigat
   await expect(skip).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
-  await page.getByLabel("Business email").fill("samira.q@example.test");
+  await page.getByLabel("Work email").fill("samira.q@example.test");
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/workspace$/);

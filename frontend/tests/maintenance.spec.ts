@@ -19,7 +19,7 @@ test("reports an employee fault and releases repaired equipment to existing cust
       [technician, "asad.s@example.test"],
     ] as const) {
       await page.goto("/sign-in");
-      await page.getByLabel("Business email").fill(email);
+      await page.getByLabel("Work email").fill(email);
       await page.getByLabel("Password", { exact: true }).fill(password);
       await page.getByRole("button", { name: "Sign in" }).click();
       await page
