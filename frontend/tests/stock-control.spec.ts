@@ -24,7 +24,10 @@ test("posts a transfer and independently approves a physical variance", async ({
       await page.getByLabel("Work email").fill(email);
       await page.getByLabel("Password", { exact: true }).fill(password);
       await page.getByRole("button", { name: "Sign in" }).click();
-      await page.getByRole("link", { name: "Stock control" }).click();
+      await page
+        .getByRole("navigation", { name: "Workspace modules", exact: true })
+        .getByRole("link", { name: "Stock control", exact: true })
+        .click();
     }
     const memo = `Relocate office paper ${randomUUID().slice(0, 8)}`;
     await officer.getByText("New transfer", { exact: true }).click();

@@ -113,16 +113,44 @@ test("keeps the scoped asset register usable on a mobile viewport", async ({
     .getByRole("searchbox", { name: "Find an asset" })
     .fill("DEMO-LHR-0002");
   await page.getByRole("button", { name: "Apply filters" }).click();
-  const tableScroll = page.getByRole("region", { name: /scroll area/ });
-  await expect(tableScroll).toBeVisible();
-  await tableScroll.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect
-    .poll(() => tableScroll.evaluate((element) => element.scrollLeft))
-    .toBeGreaterThan(0);
-  await page
-    .getByRole("button", { name: "DEMO-LHR-0002", exact: true })
-    .click();
+  const register = page.getByRole("table", {
+    name: "Serialized assets",
+    exact: true,
+  });
+  const cards = register
+    .getByRole("row")
+    .filter({ has: page.getByRole("rowheader") });
+  await expect(cards).toHaveCount(1);
+  const action = cards.getByRole("button", {
+    name: "DEMO-LHR-0002",
+    exact: true,
+  });
+  await expect(action).toBeVisible();
+  await expect(
+    cards.getByRole("cell").filter({ hasText: "DEMO-LAP-14" }),
+  ).toBeVisible();
+  await expect(cards).toHaveCSS("display", "block");
+  // Each labelled field must stack within the card without horizontal scrolling.
+  expect(
+    await cards.evaluate((row) => {
+      const fields = Array.from(row.querySelectorAll("th, td"));
+      return fields.map((field, index) => {
+        const rect = field.getBoundingClientRect();
+        const previous = fields[index - 1];
+        if (
+          (previous && rect.top < previous.getBoundingClientRect().bottom) ||
+          rect.left < 0 ||
+          rect.right > window.innerWidth ||
+          field.scrollWidth > field.clientWidth
+        )
+          return "overflow";
+        return field.getAttribute("data-column");
+      });
+    }),
+  ).toEqual(["Asset tag", "Item", "Location", "Condition", "State"]);
+  await action.focus();
+  await expect(action).toBeFocused();
+  await action.press("Enter");
   await expect(
     page.getByRole("heading", { name: "DEMO-LHR-0002" }),
   ).toBeVisible();

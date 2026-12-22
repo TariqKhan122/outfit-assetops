@@ -19,7 +19,10 @@ test("signs in through the web session boundary and protects directory access on
   await expect(page).toHaveURL(/\/workspace$/);
   await page.goto("/");
   await expect(page).toHaveURL(/\/workspace$/);
-  await page.getByRole("link", { name: "Directory", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Workspace modules", exact: true })
+    .getByRole("link", { name: "Directory", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Directory", exact: true }).first(),
   ).toBeVisible();
