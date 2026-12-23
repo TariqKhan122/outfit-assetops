@@ -282,6 +282,27 @@ test("validates requests, preserves rejected revisions and enforces independent 
     { decision: "APPROVED", reason: "Confirmed need" },
     200,
   );
+  for (const [id, status] of [
+    [draft.id, "REJECTED"],
+    [requestId, "APPROVED"],
+  ] as const) {
+    const approval = await db.approval.findFirstOrThrow({
+      where: { purchaseRequestId: id },
+    });
+    const events = await db.auditEvent.findMany({
+      where: { entityId: id, action: "PURCHASE_REQUEST_" + status },
+    });
+    assert.equal(events.length, 1);
+    assert.equal(events[0].actorId, approval.decidedById);
+    assert.ok(events[0].correlationId);
+    assert.deepEqual(events[0].summary, {
+      previousState: "SUBMITTED",
+      newState: status,
+      reasonCode: "REVIEW_" + status,
+      decisionId: approval.id,
+      reasonRecorded: true,
+    });
+  }
   assert.equal(approved.lines[0].approved, 10);
   approvedLineId = approved.lines[0].id;
   assert.equal(
@@ -340,6 +361,18 @@ test("limits order allocation to approved demand and gates issuing on independen
   await transition(orderId, manager, "APPROVE");
   const issued = await transition(orderId, buyer, "ISSUE");
   assert.equal(issued.status, "ISSUED");
+  const approval = await db.approval.findFirstOrThrow({ where: { orderId } });
+  const audit = await db.auditEvent.findFirstOrThrow({
+    where: { entityId: orderId, action: "PURCHASE_ORDER_APPROVE" },
+  });
+  assert.deepEqual(audit.summary, {
+    status: "APPROVED",
+    previousState: "DRAFT",
+    newState: "APPROVED",
+    reasonCode: "REVIEW_APPROVED",
+    decisionId: approval.id,
+    reasonRecorded: true,
+  });
   assert.equal(issued.currency, "PKR");
   const list = await call(
     "/orders?open=true&overdue=true",

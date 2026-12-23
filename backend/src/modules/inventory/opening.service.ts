@@ -1,4 +1,4 @@
-import { writeAudit } from "../../database/write-audit";
+import { decisionSummary, writeAudit } from "../../database/write-audit";
 import { randomUUID } from "node:crypto";
 import {
   BadRequestException,
@@ -501,7 +501,15 @@ export class OpeningService {
             entityId: id,
             entityType: "OpeningBatch",
             action: wanted === "POSTED" ? "OPENING_POSTED" : "OPENING_REJECTED",
-            summary: { locationId: location.id },
+            summary: {
+              locationId: location.id,
+              ...decisionSummary(
+                batch.status,
+                wanted,
+                wanted === "POSTED" ? "OPENING_POSTED" : "REVIEW_REJECTED",
+                id,
+              ),
+            },
           },
         });
         return { id, status: wanted };

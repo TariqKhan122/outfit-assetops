@@ -1,4 +1,4 @@
-import { writeAudit } from "../../database/write-audit";
+import { decisionSummary, writeAudit } from "../../database/write-audit";
 import {
   BadRequestException,
   ConflictException,
@@ -569,6 +569,7 @@ export class PurchaseOrderService {
         include: orderDetails,
       });
       if (!order) throw new NotFoundException("Purchase order not found.");
+      let decisionId: string | undefined;
       let status: PurchaseOrderStatus;
       if (action === "ISSUE") {
         enforceGrant(actor, ["PROCUREMENT"], order);
@@ -609,7 +610,8 @@ export class PurchaseOrderService {
           }
           status = retained ? "CLOSED" : "CANCELLED";
         }
-        await tx.approval.create({
+        const approval = await tx.approval.create({
+          select: { id: true },
           data: {
             orderId: id,
             requesterId: order.createdById,
@@ -618,6 +620,7 @@ export class PurchaseOrderService {
             reason,
           },
         });
+        decisionId = approval.id;
       }
       const saved = await tx.purchaseOrder.update({
         where: { id },
@@ -635,7 +638,20 @@ export class PurchaseOrderService {
           entityType: "PurchaseOrder",
           entityId: id,
           action: `PURCHASE_ORDER_${action}`,
-          summary: { reason, status },
+          summary: {
+            status,
+            reasonRecorded: true,
+            ...decisionSummary(
+              order.status,
+              status,
+              action === "APPROVE"
+                ? "REVIEW_APPROVED"
+                : action === "ISSUE"
+                  ? "ORDER_ISSUED"
+                  : "ORDER_CANCELLED",
+              decisionId,
+            ),
+          },
         },
       });
       return display(saved, actor);

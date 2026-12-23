@@ -1,4 +1,8 @@
-import { writeAudit } from "../../database/write-audit";
+import {
+  decisionStates,
+  reasonCodes,
+  writeAudit,
+} from "../../database/write-audit";
 import {
   BadRequestException,
   ForbiddenException,
@@ -13,6 +17,10 @@ import { csvCell } from "../maintenance/lifecycle-policy";
 import { dateOnly } from "../procurement/procurement-rules";
 
 const safeValues = [
+  "previousState",
+  "newState",
+  "reasonCode",
+  "decisionId",
   "status",
   "priority",
   "decision",
@@ -46,12 +54,28 @@ function token(value: unknown) {
   return value;
 }
 
-function redacted(summary: Prisma.JsonValue | null) {
+function redacted(
+  summary: Prisma.JsonValue | null,
+): Record<string, string | number | boolean> {
   if (!summary || typeof summary !== "object" || Array.isArray(summary))
     return {};
   return Object.fromEntries(
     safeValues.flatMap((key) => {
       const value = summary[key];
+      if (key === "decisionId")
+        return typeof value === "string" &&
+          /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
+          ? [[key, value]]
+          : [];
+      if (key === "reasonCode")
+        return typeof value === "string" &&
+          reasonCodes.some((code) => code === value)
+          ? [[key, value]]
+          : [];
+      if (key === "previousState" || key === "newState")
+        return typeof value === "string" && decisionStates.has(value)
+          ? [[key, value]]
+          : [];
       if (
         typeof value === "boolean" ||
         typeof value === "number" ||

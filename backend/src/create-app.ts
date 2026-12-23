@@ -6,6 +6,7 @@ import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import helmet from "helmet";
 import { AppModule } from "./app.module";
 import { readApplicationEnvironment } from "./config/application";
+import { describeApi } from "./config/openapi";
 import { HttpErrors } from "./config/http-errors";
 import { requestContext } from "./config/request-context";
 
@@ -34,7 +35,7 @@ export async function createApp(logger: false | undefined = undefined) {
   const config = new DocumentBuilder()
     .setTitle("Outfit AssetOps API")
     .setDescription(
-      "Versioned contract for health, identity, access management and directory.",
+      "Scoped identity, directory, inventory, procurement, custody, stock, maintenance, reports, audit and notifications. Send the session cookie on protected routes and the configured Origin on mutations. Errors include the X-Request-Id correlation value.",
     )
     .setVersion("1.0.0")
     .addCookieAuth("assetops_session")
@@ -42,7 +43,7 @@ export async function createApp(logger: false | undefined = undefined) {
   SwaggerModule.setup(
     "api/v1/docs",
     app,
-    () => SwaggerModule.createDocument(app, config),
+    () => describeApi(SwaggerModule.createDocument(app, config)),
     { ui: false, raw: ["json"] },
   );
   return app;

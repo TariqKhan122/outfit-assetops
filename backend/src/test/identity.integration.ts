@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import type { OpenAPIObject, ResponseObject } from "@nestjs/swagger";
 import { createServer } from "node:net";
 import { after, before, test } from "node:test";
 import { clientAddress } from "../modules/auth/client-address";
@@ -140,6 +141,80 @@ before(async () => {
 after(async () => {
   await app?.close();
   await db.$disconnect();
+});
+
+test("OpenAPI describes each success, error envelope, download and correlation header", async () => {
+  const contract: OpenAPIObject = await (await request("/docs-json")).json();
+  const components = contract.components!;
+  const schemas = components.schemas!;
+  assert.doesNotMatch(
+    JSON.stringify(contract),
+    /passwordHash|sessionHash|tokenHash/,
+  );
+  const error = schemas.ApiError;
+  assert.ok("required" in error && error.required?.includes("requestId"));
+  const ids = new Set<string>();
+  for (const path of Object.values(contract.paths))
+    for (const method of ["get", "post", "put", "patch", "delete"] as const) {
+      const op = path[method];
+      if (!op) continue;
+      const id = op.operationId!;
+      assert.ok(!ids.has(id), id);
+      ids.add(id);
+      const responses = op.responses;
+      assert.ok(responses[500], id);
+      if (id !== "HealthController_liveness") assert.ok(responses[503], id);
+      if (op.security?.length) assert.ok(responses[401] && responses[403], id);
+      if (op.requestBody) assert.ok(responses[400] && responses[413], id);
+      assert.ok(
+        Object.keys(responses).some((s) => s.startsWith("2")),
+        id,
+      );
+      for (const [status, raw] of Object.entries(responses)) {
+        assert.ok(raw, id);
+        const response = (
+          "$ref" in raw
+            ? components.responses![raw.$ref.split("/").at(-1)!]
+            : raw
+        ) as ResponseObject;
+        assert.ok(
+          response.description && response.headers?.["X-Request-Id"],
+          id,
+        );
+        if (status === "204") {
+          assert.equal(response.content, undefined);
+          continue;
+        }
+        assert.ok(response.content && Object.keys(response.content).length, id);
+        for (const media of Object.values(response.content)) {
+          assert.ok(media.schema, id);
+          if ("$ref" in media.schema)
+            assert.ok(schemas[media.schema.$ref.split("/").at(-1)!], id);
+        }
+        if (Number(status) >= 400)
+          assert.deepEqual(response.content["application/json"].schema, {
+            $ref: "#/components/schemas/ApiError",
+          });
+      }
+    }
+  assert.ok(ids.size >= 111);
+  const csv = contract.paths["/api/v1/insights/audit.csv"].get!
+    .responses[200] as ResponseObject;
+  assert.deepEqual(csv.content?.["text/csv"].schema, { type: "string" });
+  const png = contract.paths["/api/v1/inventory/assets/{id}/label.png"].get!
+    .responses[200] as ResponseObject;
+  assert.deepEqual(png.content?.["image/png"].schema, {
+    type: "string",
+    format: "binary",
+  });
+  const review =
+    contract.paths["/api/v1/procurement/requests/{id}/review"].post!;
+  assert.ok(review.responses[409] && review.responses[404]);
+  assert.ok(contract.paths["/api/v1/auth/login"].post!.responses[429]);
+  assert.ok(
+    "properties" in schemas.AuthController_me &&
+      schemas.AuthController_me.properties?.grants,
+  );
 });
 
 test("requires an authenticated session on every protected OpenAPI operation", async () => {

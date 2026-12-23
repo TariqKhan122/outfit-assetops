@@ -1187,6 +1187,19 @@ test("restricted HR requests support rejection, serialized concurrency and emplo
     { action: "REJECT", reason: "Existing workstation allocation is adequate" },
     200,
   );
+  const approval = await db.approval.findFirstOrThrow({
+    where: { requestId: rejected.id },
+  });
+  const audit = await db.auditEvent.findFirstOrThrow({
+    where: { entityId: rejected.id, action: "EMPLOYEE_REQUEST_REJECTED" },
+  });
+  assert.deepEqual(audit.summary, {
+    previousState: "SUBMITTED",
+    newState: "REJECTED",
+    reasonCode: "REVIEW_REJECTED",
+    decisionId: approval.id,
+    reasonRecorded: true,
+  });
   const inbox = await call(
     "/insights/inbox",
     employeeCookie,

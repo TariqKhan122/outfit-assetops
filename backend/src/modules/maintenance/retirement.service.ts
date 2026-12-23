@@ -1,4 +1,4 @@
-import { writeAudit } from "../../database/write-audit";
+import { decisionSummary, writeAudit } from "../../database/write-audit";
 import {
   BadRequestException,
   ConflictException,
@@ -226,7 +226,15 @@ export class RetirementService {
           asset,
           "RETIREMENT_CLEARED",
           "IT clearance evidence recorded",
-          { retirementId: id },
+          {
+            retirementId: id,
+            ...decisionSummary(
+              request.status,
+              request.status,
+              "CLEARANCE_RECORDED",
+              id,
+            ),
+          },
         );
         return { id, status: request.status };
       }
@@ -307,6 +315,12 @@ export class RetirementService {
         reason,
         {
           retirementId: id,
+          ...decisionSummary(
+            request.status,
+            status,
+            action === "approve" ? "REVIEW_APPROVED" : "REVIEW_REJECTED",
+            id,
+          ),
           disposition: request.disposition,
           assignmentId: asset.assignmentByAsset[0]?.id ?? null,
         },

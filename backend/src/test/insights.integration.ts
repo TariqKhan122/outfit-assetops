@@ -392,6 +392,7 @@ test("exports the office-local filter safely and correlates audit requests witho
   const exports = await json(`/audit?correlationId=${correlation}`, admin);
   assert.equal(exports.total, 1);
   assert.equal(exports.items[0].action, "REPORT_EXPORTED");
+  const decisionId = randomUUID();
   const entry = await db.auditEvent.create({
     data: {
       actorId: officerId,
@@ -401,6 +402,10 @@ test("exports the office-local filter safely and correlates audit requests witho
       entityId: assetId,
       summary: {
         status: "APPROVED",
+        previousState: "SUBMITTED",
+        newState: "APPROVED",
+        reasonCode: "REVIEW_APPROVED",
+        decisionId,
         reason: "secret used for test only",
         password: "fake-password-value",
         accessToken: "fake-token-value",
@@ -414,19 +419,46 @@ test("exports the office-local filter safely and correlates audit requests witho
   );
   assert.equal(evidence.items[0].id, entry.id);
   assert.deepEqual(evidence.items[0].summary, {
+    previousState: "SUBMITTED",
+    newState: "APPROVED",
+    reasonCode: "REVIEW_APPROVED",
+    decisionId,
     status: "APPROVED",
     quantity: 2,
   });
   assert.equal(evidence.items[0].reason, "Reason recorded");
+  const legacy = await db.auditEvent.create({
+    data: {
+      actorId: officerId,
+      siteId,
+      action: "LEGACY_UPDATED",
+      entityType: "Asset",
+      entityId: assetId,
+      summary: {
+        decisionId: "untrusted",
+        reasonCode: "PRIVATE_NOTE",
+        previousState: "PRIVATE_NOTE",
+        newState: "PRIVATE_NOTE",
+      },
+    },
+  });
+  const legacyRows = await json(
+    `/audit?resourceId=${assetId}&action=LEGACY_UPDATED`,
+    auditor,
+  );
+  assert.equal(legacyRows.items[0].id, legacy.id);
+  assert.deepEqual(legacyRows.items[0].summary, {});
   assert.equal((await json(`/audit?resourceId=${assetId}`, outsider)).total, 0);
   const exportedAudit = await http(
     `${root}/audit.csv?resourceId=${assetId}`,
     auditor,
     200,
   );
+  const auditCsv = await exportedAudit.text();
+  assert.ok(auditCsv.includes(decisionId));
   assert.doesNotMatch(
-    await exportedAudit.text(),
-    /secret used|fake-password|fake-token/,
+    auditCsv,
+    /secret used|fake-password|fake-token|PRIVATE_NOTE|untrusted/,
   );
 });
 

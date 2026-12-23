@@ -2,6 +2,15 @@
 
 The API supplies OpenAPI JSON at `GET /api/v1/docs-json`. The browser uses the same-origin `/api/v1` relay. Protected operations authenticate the `assetops_session` cookie. Mutating operations require an Origin header exactly matching APP_ORIGIN. Use the application origin for browser and local HTTP clients. Responses use no-store and include a request ID.
 
+## Generated contract (QA-03)
+
+The backend build uses the existing TypeScript compiler to derive response schemas from awaited controller return types and writes `dist/config/responses.json`. Use the backend package build to refresh it after controller changes. The runtime combines this artifact with Nest route metadata, documented query/body fields, file media types and shared responses at `/api/v1/docs-json`. There is no production compiler dependency. No live records are used in generation.
+
+- Success follows the controller's actual HTTP status. JSON schemas describe returned fields, nullable and role-dependent projections, and enum states. CSV and binary responses declare media types. HTTP 204 has no response body.
+- The API returns `X-Request-Id`. Errors carry `code`, `message`, `requestId` and optional `errors` for row validation. The SRS example uses `fieldErrors`. Existing clients use `errors`. Validation uses 400. Conflicts use 409. An unavailable database can return 503.
+- Use the server-provided session cookie and the exact application Origin on mutations. Protected resources can return 401, 403 or a non-disclosing 404. Authentication throttling can return 429. Uploads may return 413 or 415. The existing 415 response uses the generic fallback code.
+- For example, `POST /api/v1/procurement/requests/{id}/review` accepts `{"decision":"APPROVED","reason":"Stock requirement confirmed"}` for an eligible submitted request and an independent authorized reviewer. Use the response header as the audit correlation filter. Approval does not automatically issue an order.
+
 ## Identity and administration
 
 | Method and path under /api/v1 | Request and result |
