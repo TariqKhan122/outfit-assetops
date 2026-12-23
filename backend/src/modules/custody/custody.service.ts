@@ -1,4 +1,4 @@
-import { writeAudit } from "../../database/write-audit";
+import { decisionSummary, writeAudit } from "../../database/write-audit";
 import { randomUUID } from "node:crypto";
 import {
   BadRequestException,
@@ -611,7 +611,15 @@ export class CustodyService {
           action: `CUSTODY_CASE_${status}`,
           entityType: "CustodyCase",
           entityId: id,
-          summary: { kind: entry.kind, resolution },
+          summary: {
+            kind: entry.kind,
+            ...decisionSummary(
+              entry.status,
+              status,
+              decision === "COMPLETE" ? "CASE_COMPLETED" : "REVIEW_REJECTED",
+              id,
+            ),
+          },
         },
       });
       return caseView(closed, actor);

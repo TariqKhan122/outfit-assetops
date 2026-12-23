@@ -1,4 +1,4 @@
-import { writeAudit } from "../../database/write-audit";
+import { requestSummary, writeAudit } from "../../database/write-audit";
 import {
   BadRequestException,
   ConflictException,
@@ -646,6 +646,7 @@ export class EmployeeRequestService {
         siteId: request.department.siteId,
         departmentId: request.departmentId,
       };
+      let decisionId: string | undefined;
       let status: RequestStatus;
       if (action === "SUBMIT") {
         if (!owner) throw new ForbiddenException();
@@ -730,7 +731,8 @@ export class EmployeeRequestService {
             });
           }
         }
-        await tx.approval.create({
+        const approval = await tx.approval.create({
+          select: { id: true },
           data: {
             requestId: id,
             requesterId: request.createdById,
@@ -739,6 +741,7 @@ export class EmployeeRequestService {
             reason,
           },
         });
+        decisionId = approval.id;
       }
       const result = await tx.employeeRequest.update({
         where: { id },
@@ -753,6 +756,7 @@ export class EmployeeRequestService {
           actorId: actor.id,
           ...scope,
           action: `EMPLOYEE_REQUEST_${status}`,
+          summary: requestSummary(request.status, status, decisionId),
           entityType: "EmployeeRequest",
           entityId: id,
         },

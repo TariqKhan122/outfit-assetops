@@ -1,5 +1,17 @@
 # Requirements traceability matrix
 
+## QA-03 review of SRS v1.1
+
+| Source | Current evidence | Remaining boundary |
+|---|---|---|
+| FR-U01 and FR-U02, page 11, T09 and AC-10 | [Decision evidence and scoped audit exports](../qa/remediation-register.md#qa-03-decision-evidence). Integration cases verify references, actor and correlation, redaction and cross-site denial. | Applies to new events. Historical summaries remain unchanged. |
+| Access matrix, page 12, FR-A02, FR-P01?P06, FR-S02?S06 | [Administrator comparison](../security/permissions.md#administrator-reconciliation-pending-srs-03). Inventory actions and global read scope differ from the proposed matrix. | SRS-03 pending stakeholder resolution. |
+| API behavior, page 16 | [Generated operation contract](../api/phase-02.md#generated-contract-qa-03). The contract test resolves success and error schemas and verifies correlation headers. | Describes current HTTP behavior. No blanket 422 policy was adopted. |
+
+The following phase evidence remains historical. AC-12 and AC-13, trusted ingress, company approval of public visibility and the QA-02 business decisions remain open.
+
+## Phase 10 matrix
+
 Reviewed against the SRS Version 1.1 and approved pilot decisions in Phase 10. The evidence column links historical verification to the applicable deliverables. The disposition records coverage and any outstanding release verification. See the [Phase 10 verification record](../qa/phase-10.md) for current results and blockers.
 
 | ID | SRS page | Obligation | Delivery phase | Evidence reference | Phase 10 disposition |

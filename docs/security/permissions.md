@@ -53,6 +53,18 @@ A department-scoped asset reader may read a record only when current custody bel
 | Attach and rescan documents | Scoped procurement on purchase orders, or scoped inventory and procurement on receipts. |
 | Download documents | Scoped parent read permission, clean scan status, and unexpired retention. Secure bytes are never in list or detail JSON. |
 
+## Administrator reconciliation pending (SRS-03)
+
+The proposed v1.1 access matrix on page 12 assigns technical administration and scoped operational reading to ADMIN. It assigns stock posting to inventory and independent approval to managers. The implemented matrix has exceptions. The review distinguishes an administrator alone from someone with separate business grants.
+
+| Area | Current enforcement | Disposition |
+|---|---|---|
+| Purchase requests, orders and receipts | Global read access. Request creation requires a request-author grant or a linked employee grant in the appropriate department. Procurement, receiving and manager review use explicit business grants. | No automatic purchasing, receipt or approval authority. Confirm whether global reads should be narrowed to assigned offices. |
+| Opening balances and reorder settings | Global administrators can submit an opening reconciliation and maintain reorder rules through inventory write access. Opening review and posting require a separate, independent manager. | Confirm the opening submission exception and whether reorder settings are catalog configuration. |
+| Transfers and counts | Global administrators satisfy inventory authority at both transfer locations and can create counts or recounts. An authorized count owner may record and submit. Approval and reversal require independent scoped manager authority. | This exceeds the proposed read-only transfer/count role. Confirm whether these operations require a separate INVENTORY grant. |
+
+Evidence is in the API policies for procurement (`hasGrant`, `mayRequest`), inventory (`inventoryWrite`, `mayReview`) and stock control (`permitted`, `requireStockRole`). No grant or permission changed in QA-03. Sponsor and inventory, procurement and platform owners should record their resolution against Q05?Q06 before changing policy or treating the exception as approved.
+
 ## Phase 05 employee requests and custody permissions
 
 | Action | Rule |

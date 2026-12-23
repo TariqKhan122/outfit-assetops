@@ -1,4 +1,4 @@
-import { writeAudit } from "../../database/write-audit";
+import { decisionSummary, writeAudit } from "../../database/write-audit";
 import { randomUUID } from "node:crypto";
 import {
   BadRequestException,
@@ -413,7 +413,16 @@ export class CountService {
             entityId: id,
             summary: {
               locationId: location.id,
-              reviewNote,
+              ...decisionSummary(
+                count.status,
+                status,
+                status === "APPROVED"
+                  ? "REVIEW_APPROVED"
+                  : status === "RECOUNT_REQUIRED"
+                    ? "RECOUNT_REQUIRED"
+                    : "REVIEW_REJECTED",
+                id,
+              ),
               variances: count.countLineByCount.filter(differs).length,
             },
           },

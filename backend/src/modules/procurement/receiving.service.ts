@@ -1,5 +1,5 @@
 import { notifyResourceRequest } from "../custody/request-notifications";
-import { writeAudit } from "../../database/write-audit";
+import { decisionSummary, writeAudit } from "../../database/write-audit";
 import { randomUUID } from "node:crypto";
 import {
   BadRequestException,
@@ -723,6 +723,11 @@ export class ReceivingService {
             }
           }
         }
+        // Read under the order lock, since the initial scope lookup precedes it.
+        const previous = await tx.purchaseOrder.findUniqueOrThrow({
+          where: { id: parent.orderId },
+          select: { status: true },
+        });
         const status = await refreshOrderStatus(tx, parent.orderId);
         await writeAudit(tx, {
           data: {
@@ -732,7 +737,12 @@ export class ReceivingService {
             entityId: correction.id,
             entityType: "ReceiptCorrection",
             action: `RECEIPT_${kind}`,
-            summary: { receiptId: id, orderId: parent.orderId, status },
+            summary: {
+              receiptId: id,
+              orderId: parent.orderId,
+              status,
+              ...decisionSummary(previous.status, status, kind, correction.id),
+            },
           },
         });
         return correction;

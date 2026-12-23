@@ -1,4 +1,4 @@
-import { writeAudit } from "../../database/write-audit";
+import { requestSummary, writeAudit } from "../../database/write-audit";
 import {
   BadRequestException,
   ConflictException,
@@ -394,6 +394,7 @@ export class PurchaseRequestService {
         siteId: request.department.siteId,
         departmentId: request.departmentId,
       };
+      let decisionId: string | undefined;
       let status: RequestStatus;
       if (!decision) {
         if (request.requesterId !== actor.id)
@@ -433,7 +434,8 @@ export class PurchaseRequestService {
         if (status === "APPROVED") {
           await tx.$executeRaw`UPDATE "PurchaseRequestLine" SET approved = requested WHERE "requestId" = ${id}::uuid`;
         }
-        await tx.approval.create({
+        const approval = await tx.approval.create({
+          select: { id: true },
           data: {
             purchaseRequestId: id,
             requesterId: request.requesterId,
@@ -442,6 +444,7 @@ export class PurchaseRequestService {
             reason: text(decision.reason, "review reason", 600),
           },
         });
+        decisionId = approval.id;
       }
       const changed = await tx.purchaseRequest.update({
         where: { id },
@@ -458,6 +461,7 @@ export class PurchaseRequestService {
           entityType: "PurchaseRequest",
           entityId: id,
           action: `PURCHASE_REQUEST_${status}`,
+          summary: requestSummary(request.status, status, decisionId),
         },
       });
       return display(changed, actor);

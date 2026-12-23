@@ -1,6 +1,6 @@
 # Consolidated QA remediation register
 
-Baseline 53626a2 on main. Sources are the Claude QA Audit Report (pages 2?3 and 10?12) and independent QA HTML (sections 14?15). The original reports remain outside Git. Status is local as of 2026-12-23.
+Initial baseline 53626a2 on main. QA-03 started from cc435c9. Sources are the Claude QA Audit Report (pages 2?3 and 10?12) and independent QA HTML (sections 14?15). The original reports remain outside Git. Status is local as of 2026-12-23.
 
 | Claude | Independent | Finding | Disposition |
 | --- | --- | --- | --- |
@@ -16,11 +16,26 @@ Baseline 53626a2 on main. Sources are the Claude QA Audit Report (pages 2?3 and 
 | BUG-09 | QA-09 | Missing-page navigation | Open. No custom fallback found. Exact rendering unconfirmed. |
 | BUG-10 | QA-08 | Access page heading order | Open. Source supports finding. Browser result unconfirmed independently. |
 | SRS-01 | QA-01 | Public repository | Owner requests public visibility. Company authorization pending. No visibility change. On written confirmation, update Q19 in the discovery decision log with approver, date and evidence reference. Until then retain the original decision history. Use fictional fixtures only. Exclude employee records, secrets, credentials and confidential material from publication. |
-| SRS-02 | QA-06 | Approval audit summaries | Open. Preserve redaction while improving structured evidence. |
-| SRS-03 | Section 15 | Administrator stock authority | Policy reconciliation pending. Current permissions explicitly allow some stock actions. |
+| SRS-02 | QA-06 | Approval audit summaries | Corrected locally. [Decision summaries](#qa-03-decision-evidence) preserve state and source references without publishing narratives. |
+| SRS-03 | Section 15 | Administrator stock authority | [Reconciled against page 12](../security/permissions.md#administrator-reconciliation-pending-srs-03). Stakeholder approval pending for stock write exceptions and global reads. No access changes. |
 | SRS-04 | QA-10 | Repository templates | Open. Local templates missing. |
-| SRS-05 | QA-07 | API error documentation | Open. Incomplete response descriptions. |
+| SRS-05 | QA-07 | API error documentation | Corrected locally. [API contract](../api/phase-02.md#generated-contract-qa-03) documents all 111 operations with status-specific responses and correlation headers. |
 | SRS-06 | Section 15 | Per-service coverage | Reported gaps unconfirmed independently. No coverage rerun. |
+
+## QA-03 decision evidence
+
+New decision summaries use server-derived `previousState`, `newState` and allowlisted `reasonCode` fields. Codes classify the workflow outcome. They do not infer a business rationale from personal comments. Where there is a decision record, `decisionId` references the source below. Submission, cancellation or issue without a separate decision retains the audit entity reference.
+
+| Decision | Source of the reference |
+|---|---|
+| Purchase and employee request reviews, purchase order approval or cancellation | Approval created in the same transaction |
+| Opening review, count review or required recount, custody case disposition | Reviewed batch, count or case |
+| Receipt reversal or vendor return | Receipt correction, with the order states captured under the order lock |
+| Retirement clearance and final review | Retirement request, including clearance while the request remains pending |
+
+Review narratives remain subject to the source workflow's authorization. A reference does not grant access. JSON and CSV use the same scoped redaction and validate decision fields. The existing append-only trigger, actor, resource, timestamp and correlation remain in place. No historical updates or schema changes were made.
+
+Twelve distinct targeted cases passed on isolated PostgreSQL 18 databases. Identity and OpenAPI (2), procurement (3), custody (2), audit export (1), catalog and opening (2), stock count (1) and retirement (1). The audit export fixture initially failed its office-date filter on the local default server time zone. It passed unchanged with UTC on the disposable server. Contract checks covered 111 operations, including JSON, downloads, empty responses and error references. This was not a live replay of every operation.
 
 ## QA-02 validation evidence
 
