@@ -275,13 +275,16 @@ export class FulfillmentService {
             ...(requestId ? {} : recipientScope(actor, locationId)),
             id: employeeId,
             siteId: location.siteId,
-            archivedAt: null,
-            department: { archivedAt: null },
+          },
+          select: {
+            departmentId: true,
+            archivedAt: true,
+            department: { select: { archivedAt: true } },
           },
         });
         if (!employee && !requestId)
           throw new ForbiddenException("Recipient outside authorized scope.");
-        if (!employee)
+        if (!employee || employee.archivedAt || employee.department.archivedAt)
           throw new ConflictException(
             "An active recipient at the source site is required.",
           );
