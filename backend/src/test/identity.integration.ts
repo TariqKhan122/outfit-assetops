@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { createServer } from "node:net";
 import { after, before, test } from "node:test";
 import { clientAddress } from "../modules/auth/client-address";
 import { reserveAttempts } from "../modules/auth/attempts";
@@ -172,6 +173,48 @@ test("requires an authenticated session on every protected OpenAPI operation", a
     const response = await request(target, { method: verb });
     assert.equal(response.status, 401, `${verb} ${route}`);
     await response.arrayBuffer();
+  }
+});
+
+test("database refusal returns sanitized 503 for login and session lookup", async () => {
+  const offline = await createApp(false);
+  const original = process.env.DATABASE_URL;
+  try {
+    await offline.listen(0, "127.0.0.1");
+    const url = await offline.getUrl();
+    // Allocate and release a loopback port without interrupting the test database.
+    const server = createServer();
+    await new Promise<void>((resolve, reject) =>
+      server.once("error", reject).listen(0, "127.0.0.1", resolve),
+    );
+    const address = server.address();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    assert.ok(address && typeof address !== "string");
+    process.env.DATABASE_URL = `postgresql://qa@127.0.0.1:${address.port}/offline_test`;
+    for (const path of ["login", "me"]) {
+      const response = await fetch(url + "/api/v1/auth/" + path, {
+        method: path === "login" ? "POST" : "GET",
+        headers: {
+          Origin: origin,
+          "Content-Type": "application/json",
+          Cookie: officerCookie,
+        },
+        body:
+          path === "login"
+            ? JSON.stringify({ email: officer.email, password: passphrase })
+            : undefined,
+      });
+      assert.equal(response.status, 503, path);
+      assert.deepEqual(await response.json(), {
+        code: "UNAVAILABLE",
+        message: "The request could not be completed.",
+        requestId: response.headers.get("X-Request-Id"),
+      });
+    }
+  } finally {
+    if (original === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = original;
+    await offline.close();
   }
 });
 
