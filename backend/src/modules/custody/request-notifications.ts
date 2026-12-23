@@ -17,14 +17,18 @@ export async function notifyResourceRequest(
     | "RESOURCE_REQUEST_HANDOVER"
     | "RESOURCE_REQUEST_RECEIVED",
   eventId: string,
+  locationId?: string,
 ) {
-  const hr =
-    type === "RESOURCE_REQUEST_SUBMITTED" ||
-    type === "RESOURCE_REQUEST_RECEIVED";
+  const audience =
+    type === "RESOURCE_REQUEST_SUBMITTED"
+      ? "MANAGER"
+      : type === "RESOURCE_REQUEST_RECEIVED"
+        ? "INVENTORY"
+        : "EMPLOYEE";
   const users = await tx.user.findMany({
     where: {
       active: true,
-      ...(hr
+      ...(audience !== "EMPLOYEE"
         ? {
             OR: [
               { employeeId: null },
@@ -32,12 +36,18 @@ export async function notifyResourceRequest(
             ],
             roleGrantByUser: {
               some: {
-                role: { code: "HR" },
+                role: { code: audience },
                 siteId: request.siteId,
-                locationId: null,
-                OR: [
-                  { departmentId: null },
-                  { departmentId: request.departmentId },
+                AND: [
+                  {
+                    OR: [
+                      { departmentId: null },
+                      { departmentId: request.departmentId },
+                    ],
+                  },
+                  locationId
+                    ? { OR: [{ locationId: null }, { locationId }] }
+                    : { locationId: null },
                 ],
               },
             },
@@ -57,7 +67,7 @@ export async function notifyResourceRequest(
       type,
       payload: { route: "employee-request" },
       resourceId: request.id,
-      audience: hr ? "HR" : "EMPLOYEE",
+      audience,
       siteId: request.siteId,
       departmentId: request.departmentId,
     })),

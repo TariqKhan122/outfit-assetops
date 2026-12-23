@@ -20,7 +20,6 @@ export function HandoverForm({
   employee,
   departmentId,
   requestId,
-  hrDesk,
   line,
   close,
   saved,
@@ -28,7 +27,6 @@ export function HandoverForm({
   employee?: Employee;
   departmentId?: string;
   requestId?: string;
-  hrDesk?: boolean;
   line?: RequestLine;
   close?: () => void;
   saved: () => void;
@@ -52,9 +50,7 @@ export function HandoverForm({
       : `/inventory/catalog/items?pageSize=100${itemSearch ? `&q=${encodeURIComponent(itemSearch)}` : ""}`,
   );
   const locations = useChoicePages<Location>(
-    department
-      ? `/custody/locations?departmentId=${department}${hrDesk ? "&desk=hr" : ""}`
-      : null,
+    department ? `/custody/locations?departmentId=${department}` : null,
   );
   const serialized = item?.tracking === "SERIALIZED";
   const choices = useChoicePages<
@@ -62,7 +58,7 @@ export function HandoverForm({
   >(
     location && serialized && item
       ? requestId && line
-        ? `/custody/requests/${requestId}/availability?lineId=${line.id}&locationId=${location}${hrDesk ? "&desk=hr" : ""}`
+        ? `/custody/requests/${requestId}/availability?lineId=${line.id}&locationId=${location}`
         : `/inventory/assets?locationId=${location}&state=IN_STOCK&q=${encodeURIComponent(item.sku)}`
       : null,
   );
@@ -95,7 +91,7 @@ export function HandoverForm({
             };
             await sendJson(
               requestId
-                ? `/custody/requests/${requestId}/fulfill${hrDesk ? "?desk=hr" : ""}`
+                ? `/custody/requests/${requestId}/fulfill`
                 : "/custody/direct-issue",
               "POST",
               { ...data, operationKey: operationKey(data) },

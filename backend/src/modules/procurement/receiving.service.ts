@@ -483,6 +483,7 @@ export class ReceivingService {
               { ...request, siteId: request.department.siteId },
               "RESOURCE_REQUEST_RECEIVED",
               receipt.id,
+              locationId,
             );
         }
         const status = await refreshOrderStatus(tx, orderId);

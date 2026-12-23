@@ -197,7 +197,8 @@ test("OpenAPI describes each success, error envelope, download and correlation h
           });
       }
     }
-  assert.ok(ids.size >= 111);
+  assert.ok(ids.size >= 110);
+  assert.equal(contract.paths["/api/v1/custody/hr-overview"], undefined);
   const csv = contract.paths["/api/v1/insights/audit.csv"].get!
     .responses[200] as ResponseObject;
   assert.deepEqual(csv.content?.["text/csv"].schema, { type: "string" });
@@ -360,10 +361,10 @@ test("custody picker denies unrelated roles and scopes rows and totals together"
   const passwordHash = await hashPassword(passphrase);
   for (const code of [
     "EMPLOYEE",
-    "HR",
     "IT",
     "MANAGER",
     "PROCUREMENT",
+    "HR",
     "AUDITOR",
   ] as const) {
     const user = await db.user.create({
@@ -590,6 +591,23 @@ test("invites and admin reset tokens are single-use, role changes and deactivati
   ]);
   assert.deepEqual(attempted.map(({ status }) => status).sort(), [204, 401]);
   let session = await login(email);
+  const legacyGrant = await db.roleGrant.create({
+    data: {
+      user: { connect: { id: user.id } },
+      role: { connect: { code: "HR" } },
+      site: { connect: { id: firstSite.id } },
+    },
+  });
+  assert.equal(
+    (
+      await request(`/users/${user.id}/grants`, {
+        method: "PUT",
+        session: adminCookie,
+        data: { grants: [{ role: "HR", siteId: firstSite.id }] },
+      })
+    ).status,
+    400,
+  );
   assert.equal(
     (
       await request(`/users/${user.id}/grants`, {
@@ -609,7 +627,13 @@ test("invites and admin reset tokens are single-use, role changes and deactivati
     200,
   );
   assert.equal((await request("/auth/me", { session })).status, 401);
+  assert.ok(await db.roleGrant.findUnique({ where: { id: legacyGrant.id } }));
   session = await login(email);
+  const identity = await (await request("/auth/me", { session })).json();
+  assert.deepEqual(
+    identity.grants.map((grant: { role: string }) => grant.role),
+    ["AUDITOR"],
+  );
   assert.equal(
     (await request(`/employees/${employee.id}`, { session })).status,
     200,

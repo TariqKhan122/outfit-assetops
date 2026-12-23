@@ -803,7 +803,7 @@ export function InsightsWorkspace({
                 {entry.route === "employee-request" && entry.resourceId && (
                   <Link
                     className="procurement-link"
-                    href={`${user.grants.some((g) => g.role === "HR") && ["RESOURCE_REQUEST_SUBMITTED", "RESOURCE_REQUEST_RECEIVED"].includes(entry.type) ? "/workspace/hr" : "/workspace/custody"}?request=${encodeURIComponent(entry.resourceId)}`}
+                    href={`/workspace/custody?request=${encodeURIComponent(entry.resourceId)}`}
                   >
                     Open employee request
                   </Link>

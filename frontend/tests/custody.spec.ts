@@ -55,7 +55,7 @@ test("routes an employee equipment request through approval, handover, acknowled
     await signIn(manager, "mira.s@example.test", password);
     await manager.getByRole("button", { name: purpose }).click();
     await manager
-      .getByLabel("Review reason")
+      .getByLabel("HR decision reason")
       .fill("Approved for the employee's desk");
     await manager
       .getByRole("button", { name: "Approve employee request" })

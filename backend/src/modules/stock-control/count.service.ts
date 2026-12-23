@@ -302,7 +302,7 @@ export class CountService {
         requireStockRole(actor, location, review ? "MANAGER" : "INVENTORY");
         if (review === (count.createdById === actor.id))
           throw new ForbiddenException(
-            "The count owner records and submits evidence. An independent manager reviews it.",
+            "The count owner records and submits evidence. An independent HR Officer reviews it.",
           );
         if (action === "observe") {
           if (count.status !== "DRAFT" && count.status !== "COUNTING")

@@ -26,7 +26,6 @@ import {
   ownEmployee,
   requestScope,
   requestAccess,
-  requestActor,
   requireInventoryHandover,
   requestReviewers,
   requestFulfillers,
@@ -171,7 +170,7 @@ function serialize(request: RequestRecord, actor: Principal) {
             ({ sourceLocation }) =>
               isOwner ||
               isGlobalAdmin(actor) ||
-              hasGrant(actor, ["MANAGER", "AUDITOR", "INVENTORY", "HR"], {
+              hasGrant(actor, ["MANAGER", "AUDITOR", "INVENTORY"], {
                 siteId: sourceLocation.siteId,
                 departmentId: request.departmentId,
                 locationId: sourceLocation.id,
@@ -312,29 +311,6 @@ async function availableStock(
 export class EmployeeRequestService {
   constructor(private readonly database: Database) {}
 
-  async overview(actor: Principal) {
-    const hr = requestActor(actor, "hr");
-    const scoped = requestScope(hr);
-    const queries: Prisma.EmployeeRequestWhereInput[] = [
-      { status: "SUBMITTED" },
-      requestQueue("FULFILL"),
-      requestQueue("PROCUREMENT"),
-      { status: "FULFILLED" },
-    ];
-    return this.database.client.$transaction(
-      async (tx) => {
-        const [review, fulfillment, procurement, fulfilled] = await Promise.all(
-          queries.map((query) =>
-            tx.employeeRequest.count({ where: { AND: [scoped, query] } }),
-          ),
-        );
-        const { total: received } = await receivedPage(tx, hr);
-        return { review, fulfillment, procurement, received, fulfilled };
-      },
-      { isolationLevel: "RepeatableRead" },
-    );
-  }
-
   async availability(
     actor: Principal,
     id: string,
@@ -364,7 +340,7 @@ export class EmployeeRequestService {
           departmentId: line.request.departmentId,
           locationId,
         };
-        if (!hasGrant(actor, ["INVENTORY", "MANAGER", "HR"], scope))
+        if (!hasGrant(actor, ["INVENTORY", "MANAGER"], scope))
           throw new ForbiddenException(
             "Stock availability is outside your scope.",
           );
@@ -680,7 +656,7 @@ export class EmployeeRequestService {
           request.createdById === actor.id
         )
           throw new ForbiddenException(
-            "An independent scoped manager or HR reviewer is required.",
+            "An independent scoped HR Officer is required.",
           );
         if (request.status !== "SUBMITTED" || !request.createdById)
           throw new ConflictException(
@@ -796,7 +772,7 @@ export class EmployeeRequestService {
           departmentId: request.departmentId,
           locationId,
         };
-        requireInventoryHandover(actor, scope, true);
+        requireInventoryHandover(actor, scope);
         if (
           !(await tx.location.findFirst({
             where: { id: locationId, siteId: scope.siteId, archivedAt: null },

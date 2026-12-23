@@ -225,7 +225,7 @@ export class LedgerService {
       requireStockRole(actor, location, "MANAGER");
       if (original.actorId === actor.id)
         throw new ForbiddenException(
-          "An independent manager must reverse this movement.",
+          "An independent HR Officer must reverse this movement.",
         );
       const previous = await tx.stockMovement.findUnique({
         where: { operationKey },

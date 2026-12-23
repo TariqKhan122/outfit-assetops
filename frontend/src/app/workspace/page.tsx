@@ -19,13 +19,7 @@ export default async function Workspace() {
       <OperationsDashboard
         canManage={canManageAccess(user)}
         canStock={canViewStock(user)}
-        roles={[
-          ...new Set(
-            user.grants
-              .filter((g) => g.role !== "HR" || g.siteId)
-              .map(({ role }) => role),
-          ),
-        ]}
+        roles={[...new Set(user.grants.map(({ role }) => role))]}
       />
     </main>
   );

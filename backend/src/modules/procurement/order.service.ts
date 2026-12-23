@@ -580,7 +580,9 @@ export class PurchaseOrderService {
       } else {
         enforceGrant(actor, ["MANAGER"], order);
         if (!order.createdById || order.createdById === actor.id)
-          throw new ForbiddenException("An independent manager is required.");
+          throw new ForbiddenException(
+            "An independent HR Officer is required.",
+          );
         if (action === "APPROVE") {
           if (order.status !== "DRAFT")
             throw new ConflictException("Only draft orders may be approved.");

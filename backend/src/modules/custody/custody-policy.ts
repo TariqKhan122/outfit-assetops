@@ -11,8 +11,8 @@ export const custodyReaders = [
   "IT",
 ] as const;
 
-export const requestReviewers = ["MANAGER", "HR"] as const;
-export const requestFulfillers = ["INVENTORY", "HR"] as const;
+export const requestReviewers = ["MANAGER"] as const;
+export const requestFulfillers = ["INVENTORY"] as const;
 
 export function ownEmployee(actor: Principal, employeeId: string | null) {
   return Boolean(
@@ -60,32 +60,19 @@ export function directoryDepartments(
 }
 
 export function requestActor(actor: Principal, desk: unknown) {
-  if (desk === undefined) return actor;
-  const grants = actor.grants.filter(
-    ({ role, siteId, locationId }) =>
-      role.code === "HR" && siteId && !locationId,
-  );
-  if (desk !== "hr" || !grants.length)
-    throw new ForbiddenException(
-      "A scoped HR grant is required for this desk.",
-    );
-  return { ...actor, grants };
+  if (desk !== undefined)
+    throw new ForbiddenException("This request desk is no longer available.");
+  return actor;
 }
 
 export function requestAccess(actor: Principal) {
   return {
     global: isGlobalAdmin(actor),
     requesterId: ownEmployee(actor, actor.employeeId) ? actor.employeeId : null,
-    departments: actor.grants.flatMap(
-      ({ siteId, departmentId, locationId, role }) => {
-        const hr = role.code === "HR";
-        if (
-          !siteId ||
-          (hr ? locationId : !custodyReaders.some((code) => code === role.code))
-        )
-          return [];
-        return [{ siteId, departmentId, drafts: !hr }];
-      },
+    departments: actor.grants.flatMap(({ siteId, departmentId, role }) =>
+      siteId && custodyReaders.some((code) => code === role.code)
+        ? [{ siteId, departmentId }]
+        : [],
     ),
   };
 }
@@ -96,9 +83,8 @@ export function requestScope(
   const access = requestAccess(actor);
   if (access.global) return {};
   const branches: Prisma.EmployeeRequestWhereInput[] = access.departments.map(
-    ({ siteId, departmentId, drafts }) => ({
+    ({ siteId, departmentId }) => ({
       department: { siteId, ...(departmentId ? { id: departmentId } : {}) },
-      ...(drafts ? {} : { status: { not: "DRAFT" as const } }),
     }),
   );
   if (access.requesterId) branches.push({ requesterId: access.requesterId });
@@ -182,9 +168,8 @@ export function fulfillmentScope(
 export function requireInventoryHandover(
   actor: Principal,
   scope: { siteId: string; locationId: string; departmentId: string },
-  requestBound = false,
 ) {
-  if (!hasGrant(actor, requestBound ? requestFulfillers : ["INVENTORY"], scope))
+  if (!hasGrant(actor, requestFulfillers, scope))
     throw new ForbiddenException(
       "This handover is outside your authority for the request, department, or source location.",
     );

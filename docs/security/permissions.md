@@ -25,6 +25,8 @@ The default identity is the API socket peer. Forwarding is off by default. For a
 
 Recovery uses administrator-provided access codes while email and SSO remain undecided. Set retention for audit, throttle and expired session records before production onboarding.
 
+The interface labels the existing `MANAGER` role **HR Officer**. The legacy `HR` grant is excluded from session authorization and cannot be newly assigned. Historical grants and records are retained.
+
 ## Phase 03 catalog and inventory permissions
 
 | Operation | Policy |

@@ -104,7 +104,7 @@ export class FulfillmentService {
       throw new NotFoundException("Active department not found.");
     const { page, pageSize, skip, take } = pagination(query);
     const clauses = actor.grants.flatMap((grant) =>
-      ["INVENTORY", "MANAGER", "HR"].includes(grant.role.code) &&
+      ["INVENTORY", "MANAGER"].includes(grant.role.code) &&
       grant.siteId === department.siteId &&
       (!grant.departmentId || grant.departmentId === department.id)
         ? [
@@ -219,15 +219,11 @@ export class FulfillmentService {
             throw new ConflictException(
               "The handover operation key was already used.",
             );
-          requireInventoryHandover(
-            actor,
-            {
-              siteId: previous.sourceLocation.siteId,
-              departmentId: previous.departmentId,
-              locationId: previous.sourceLocationId,
-            },
-            Boolean(requestId),
-          );
+          requireInventoryHandover(actor, {
+            siteId: previous.sourceLocation.siteId,
+            departmentId: previous.departmentId,
+            locationId: previous.sourceLocationId,
+          });
           return {
             id: previous.id,
             assignmentId: previous.assignmentId,
@@ -262,8 +258,7 @@ export class FulfillmentService {
         if (
           !actor.grants.some(
             (grant) =>
-              (grant.role.code === "INVENTORY" ||
-                (requestId && grant.role.code === "HR")) &&
+              grant.role.code === "INVENTORY" &&
               grant.siteId === location.siteId &&
               (!grant.locationId || grant.locationId === locationId),
           )
@@ -295,7 +290,7 @@ export class FulfillmentService {
             "The employee's department changed after this request.",
           );
         const scope = { siteId: location.siteId, locationId, departmentId };
-        requireInventoryHandover(actor, scope, Boolean(requestId));
+        requireInventoryHandover(actor, scope);
         const item = await tx.item.findFirst({
           where: {
             id: itemId,

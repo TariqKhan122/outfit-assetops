@@ -240,7 +240,7 @@ export class RetirementService {
       }
       if (request.requesterId === actor.id)
         throw new ForbiddenException(
-          "A different manager must review retirement.",
+          "A different HR Officer must review retirement.",
         );
       const status = action === "approve" ? "APPROVED" : "REJECTED";
       if (request.status !== "PENDING") {
