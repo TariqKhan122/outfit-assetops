@@ -7,7 +7,13 @@ export function record(value: unknown): Record<string, unknown> {
 }
 
 export function text(value: unknown, field: string, max = 160) {
-  if (typeof value !== "string" || !value.trim() || value.trim().length > max)
+  // Preserve tabs and line breaks for notes and CSV. Check before trimming.
+  if (
+    typeof value !== "string" ||
+    /(?![\t\r\n])\p{Cc}/u.test(value) ||
+    !value.trim() ||
+    value.trim().length > max
+  )
     throw new BadRequestException(`Invalid ${field}.`);
   return value.trim();
 }

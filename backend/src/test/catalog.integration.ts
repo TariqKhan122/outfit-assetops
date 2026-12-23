@@ -134,6 +134,39 @@ after(async () => {
   await db.$disconnect();
 });
 
+test("catalog rejects unsupported controls before any write and preserves multiline notes", async () => {
+  const code = "CTRL-" + key;
+  for (const control of ["\u0000", "\u000b", "\u001b", "\u007f", "\u0085"]) {
+    const result = await action(
+      "/inventory/catalog/categories",
+      inventory,
+      "POST",
+      { code, name: "A" + control + "B" },
+      400,
+    );
+    assert.equal(result.code, "BAD_REQUEST");
+  }
+  assert.equal(await db.category.findUnique({ where: { code } }), null);
+  const notes = "First line\r\nSecond\tline";
+  const vendor = await action(
+    "/inventory/catalog/vendors",
+    admin,
+    "POST",
+    { name: "Control fixture " + key, notes },
+    201,
+  );
+  await action(
+    "/inventory/catalog/vendors/" + vendor.id,
+    admin,
+    "PATCH",
+    { phone: "12\u000034", notes: "Rejected update" },
+    400,
+  );
+  const saved = await db.vendor.findUniqueOrThrow({ where: { id: vendor.id } });
+  assert.equal(saved.phone, null);
+  assert.equal(saved.notes, notes);
+});
+
 test("catalog and locations validate normalized records, scopes and archive dependencies", async () => {
   const category = await action(
     "/inventory/catalog/categories",

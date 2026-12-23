@@ -40,7 +40,8 @@ export class HttpErrors implements ExceptionFilter {
         message =
           "The operation conflicts with existing records. Refresh and try again.";
       }
-      if (["P1001", "P1002", "P2024"].includes(error.code)) status = 503;
+      if (["P1001", "P1002", "P1017", "P2024", "P2037"].includes(error.code))
+        status = 503;
     } else if (typeof error === "object" && error && "type" in error) {
       if (error.type === "entity.parse.failed") {
         status = 400;
