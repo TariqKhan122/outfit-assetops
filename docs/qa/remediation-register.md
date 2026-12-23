@@ -12,15 +12,19 @@ Initial baseline 53626a2 on main. QA-03 started from cc435c9. Sources are the Cl
 | BUG-06 | Section 15 | Duplicate category names | Decision pending. FR-C01 specifies normalized SKU uniqueness. Category codes are unique. It does not clearly require unique category names. Confirm whether differently coded categories may share names and how case, whitespace and archived names should count. |
 | BUG-07 | Section 15 | Past requested dates | Decision pending. FR-P01 requires a valid desired date without a past-date prohibition. Confirm whether to allow, warn or block at draft or submission, including the site time zone. |
 | Vendor phone observation | Additional validation | Contact format | Decision pending. FR-C02 and the Phase 03 API allow an optional contact phone. The existing 40-character limit remains. Confirm supported numbering plans, extensions and formatting before requiring a pattern. |
-| BUG-08 | Section 15 | Employee stock navigation | Disputed. Menu filtering exists. Runtime report unconfirmed. |
-| BUG-09 | QA-09 | Missing-page navigation | Open. No custom fallback found. Exact rendering unconfirmed. |
-| BUG-10 | QA-08 | Access page heading order | Open. Source supports finding. Browser result unconfirmed independently. |
+| BUG-08 | Section 15 | Employee stock navigation | No defect reproduced in QA-04. An employee-only session showed no Stock control link in the sidebar or dashboard at desktop and mobile widths. The administrator link remained available. No navigation change. |
+| BUG-09 | QA-09 | Missing-page navigation | Fixed in QA-04. The branded HTTP 404 includes a keyboard-accessible recovery link to the session-aware home route. |
+| BUG-10 | QA-08 | Access page heading order | Fixed in QA-04. The invitation form and grant editor use level-two headings beneath User access. |
 | SRS-01 | QA-01 | Public repository | Owner requests public visibility. Company authorization pending. No visibility change. On written confirmation, update Q19 in the discovery decision log with approver, date and evidence reference. Until then retain the original decision history. Use fictional fixtures only. Exclude employee records, secrets, credentials and confidential material from publication. |
 | SRS-02 | QA-06 | Approval audit summaries | Corrected locally. [Decision summaries](#qa-03-decision-evidence) preserve state and source references without publishing narratives. |
 | SRS-03 | Section 15 | Administrator stock authority | [Reconciled against page 12](../security/permissions.md#administrator-reconciliation-pending-srs-03). Stakeholder approval pending for stock write exceptions and global reads. No access changes. |
-| SRS-04 | QA-10 | Repository templates | Open. Local templates missing. |
+| SRS-04 | QA-10 | Repository templates | Added local pull request, bug report, and feature request templates in QA-04. |
 | SRS-05 | QA-07 | API error documentation | Corrected locally. [API contract](../api/phase-02.md#generated-contract-qa-03) documents all 111 operations with status-specific responses and correlation headers. |
 | SRS-06 | Section 15 | Per-service coverage | Reported gaps unconfirmed independently. No coverage rerun. |
+
+## QA-04 accessibility evidence
+
+Targeted Playwright checks on local Chromium with stubbed fictional API responses passed at desktop and emulated Pixel 7 sizes for the HTTP 404, skip-link focus, recovery to sign-in, and employee-only stock navigation. The 404 produced no axe violations on either viewport. The desktop administrator check verified both level-two headings, passed the axe heading-order rule, and confirmed the Stock control link. Targeted ESLint and Prettier checks passed. Physical-device and manual screen-reader acceptance remain open under AC-12. AC-13 remains open.
 
 ## QA-03 decision evidence
 

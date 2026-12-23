@@ -109,7 +109,7 @@ function GrantEditor({
 
   return (
     <form onSubmit={save} className="form-stack">
-      <h3>Access grants for {user.email}</h3>
+      <h2>Access grants for {user.email}</h2>
       {grants.map((grant, index) => {
         const needsSite = grant.role !== "ADMIN" && grant.role !== "EMPLOYEE";
         return (
@@ -387,7 +387,7 @@ export function UserAdmin({ currentUserId }: { currentUserId: string }) {
           )}
           {options && (
             <form onSubmit={invite} className="form-stack">
-              <h3>Invite an account</h3>
+              <h2>Invite an account</h2>
               <label>
                 Account email{" "}
                 <input type="email" name="email" maxLength={254} required />
