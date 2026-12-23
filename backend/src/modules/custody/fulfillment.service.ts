@@ -2,6 +2,7 @@ import { writeAudit } from "../../database/write-audit";
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -18,7 +19,7 @@ import {
   hasGrant,
 } from "../procurement/procurement-rules";
 import {
-  directoryDepartments,
+  recipientScope,
   fulfillmentScope,
   ownEmployee,
   requestScope,
@@ -51,13 +52,14 @@ export class FulfillmentService {
 
   async employees(actor: Principal, query: Record<string, unknown>) {
     const { page, pageSize, skip, take } = pagination(query);
-    const clauses = directoryDepartments(actor, ["INVENTORY"]);
+    const scope = recipientScope(actor);
     const q = query.q ? text(query.q, "search", 120) : undefined;
     const where: Prisma.EmployeeWhereInput = {
       archivedAt: null,
       department: { archivedAt: null },
+      site: { archivedAt: null },
       AND: [
-        { OR: clauses.map((department) => ({ department })) },
+        scope,
         ...(q
           ? ([
               {
@@ -113,6 +115,8 @@ export class FulfillmentService {
           ]
         : [],
     );
+    if (!clauses.length)
+      throw new NotFoundException("Active department not found.");
     const where = { archivedAt: null, OR: clauses };
     const [items, total] = await this.database.client.$transaction([
       this.database.client.location.findMany({
@@ -268,12 +272,15 @@ export class FulfillmentService {
         await tx.$queryRaw`SELECT id FROM "Employee" WHERE id = ${employeeId}::uuid FOR SHARE`;
         const employee = await tx.employee.findFirst({
           where: {
+            ...(requestId ? {} : recipientScope(actor, locationId)),
             id: employeeId,
             siteId: location.siteId,
             archivedAt: null,
             department: { archivedAt: null },
           },
         });
+        if (!employee && !requestId)
+          throw new ForbiddenException("Recipient outside authorized scope.");
         if (!employee)
           throw new ConflictException(
             "An active recipient at the source site is required.",

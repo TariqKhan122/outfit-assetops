@@ -22,6 +22,27 @@ export function ownEmployee(actor: Principal, employeeId: string | null) {
   );
 }
 
+// The direct-issue picker is narrower than general directory access.
+export function recipientScope(
+  actor: Principal,
+  sourceId?: string,
+): Prisma.EmployeeWhereInput {
+  if (!sourceId && isGlobalAdmin(actor)) return {};
+  const grants: Prisma.EmployeeWhereInput[] = [];
+  for (const { role, siteId, departmentId, locationId } of actor.grants) {
+    if (role.code !== "INVENTORY" || !siteId) continue;
+    if (sourceId && locationId && locationId !== sourceId) continue;
+    grants.push({
+      siteId,
+      ...(departmentId ? { departmentId } : {}),
+      ...(locationId ? { locationId } : {}),
+    });
+  }
+  if (!grants.length)
+    throw new ForbiddenException("Inventory access required.");
+  return { OR: grants };
+}
+
 export function directoryDepartments(
   actor: Principal,
   roles: readonly RoleCode[],

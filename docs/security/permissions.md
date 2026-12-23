@@ -15,7 +15,15 @@ Each role grant holds its own scope. Combining roles cannot borrow another role'
 
 Account activation and reset use 30-minute one-time tokens. PostgreSQL stores SHA-256 digests of random 256-bit session and activation tokens. Passwords use versioned Argon2id profiles with individual salts and constant-time comparison. Sessions expire after eight hours, are created on login, and are revoked on logout, reset, password change, grant changes and deactivation. Production requires an HTTPS application origin and uses Secure, HttpOnly, SameSite=Lax cookies. Body size is bounded. API failures expose a correlation ID and generic server errors.
 
-The login limit is 10 attempts per submitted account and 40 per connection IP per 15 minutes. The development relay uses the backend peer address. Production ingress and trusted client-address handling require an approved topology before real-user rollout. Do not configure untrusted forwarded addresses. Recovery uses administrator-provided access codes while email and SSO remain undecided. Set the retention schedule for audit, throttle and expired session records before production onboarding.
+Authentication reserves attempts before password verification. Successful transactions refund their reservations. A 15-minute window covers 10 failures per account and account/address pair, 40 per login address and 25 per address for each of password changes and access-code redemption. Changes also use the user and pair limits. Above a threshold, the next verification can still succeed. Further attempts are paced across API instances at one per 15 seconds per pair, three seconds per account and one second per address. Denied bursts return 429 without extending the window. Sustained attacks can still compete for recovery slots. Monitor throttling and enforce independent edge capacity limits.
+
+The default identity is the API socket peer. Forwarding is off by default. For a private reverse-proxy deployment only:
+
+1. Restrict Next.js to the trusted ingress. Strip any user-provided X-Real-IP and overwrite it with a single validated connection address. Never append a forwarding chain.
+2. Set ASSETOPS_TRUST_INGRESS=true on Next.js only after blocking direct access. Restrict the API to the relay and set ASSETOPS_TRUSTED_PROXY_IP to its exact socket IP on the API. Do not trust an address shared with untrusted processes.
+3. Verify distinct client identities and spoof rejection through the actual ingress before onboarding. Invalid or absent headers fall back to the peer. X-Forwarded-For is ignored. Without that topology, failed requests can share the relay budget.
+
+Recovery uses administrator-provided access codes while email and SSO remain undecided. Set retention for audit, throttle and expired session records before production onboarding.
 
 ## Phase 03 catalog and inventory permissions
 
@@ -51,6 +59,7 @@ A department-scoped asset reader may read a record only when current custody bel
 |---|---|
 | Draft and submit an employee request | An active employee can request for their own department. |
 | View and review employee demand | Employee ownership, scoped staff read access, or global admin reading. Approval and rejection require an independent departmental manager. |
+| Direct-issue employee picker | Global administrator read access or one inventory grant matching the active site, department and any location restriction. Other roles use their normal directory or request routes. |
 | Post handover or link uncovered demand to procurement | A single inventory grant must cover the employee department and source location. Direct handovers require a documented reason. |
 | Read assets, consumable issues and cases | Own employee records or permitted staff scope. Historical custody is anchored to the issue location and department. |
 | Acknowledge asset custody | Assigned employee only. An acknowledgment never moves or closes custody. |

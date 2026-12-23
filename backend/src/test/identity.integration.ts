@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
+import { clientAddress } from "../modules/auth/client-address";
+import { reserveAttempts } from "../modules/auth/attempts";
 import { createApp } from "../create-app";
 import { createDatabase } from "../database/database";
 import { digest, hashPassword } from "../modules/auth/password";
@@ -235,6 +237,163 @@ test("multi-role grants never combine scope or disclose cross-site IDs or totals
   );
 });
 
+test("custody picker denies unrelated roles and scopes rows and totals together", async () => {
+  const route = "/custody/employees";
+  const passwordHash = await hashPassword(passphrase);
+  for (const code of [
+    "EMPLOYEE",
+    "HR",
+    "IT",
+    "MANAGER",
+    "PROCUREMENT",
+    "AUDITOR",
+  ] as const) {
+    const user = await db.user.create({
+      data: {
+        email: `${code.toLowerCase()}-${fixture.toLowerCase()}@example.test`,
+        passwordHash,
+        roleGrantByUser: {
+          create: {
+            role: { connect: { code } },
+            site: { connect: { id: firstSite.id } },
+          },
+        },
+      },
+    });
+    const session = await login(user.email);
+    assert.equal((await request(route, { session })).status, 403, code);
+  }
+  const extra = await db.employee.create({
+    data: {
+      employeeNumber: "X-" + fixture,
+      displayName: "Unassigned",
+      email: `extra-${fixture.toLowerCase()}@example.test`,
+      departmentId: firstDepartment.id,
+      siteId: firstSite.id,
+    },
+  });
+  const restricted = await db.user.create({
+    data: {
+      email: `restricted-${fixture.toLowerCase()}@example.test`,
+      passwordHash,
+      roleGrantByUser: {
+        create: {
+          role: { connect: { code: "INVENTORY" } },
+          site: { connect: { id: firstSite.id } },
+          location: { connect: { id: firstLocation.id } },
+        },
+      },
+    },
+  });
+  const scoped = await (
+    await request(route, { session: await login(restricted.email) })
+  ).json();
+  assert.equal(scoped.total, 1);
+  assert.deepEqual(
+    scoped.items.map((row: { id: string }) => row.id),
+    [employee.id],
+  );
+  const hidden = await (
+    await request(route + "?q=" + encodeURIComponent("T-B-" + fixture), {
+      session: officerCookie,
+    })
+  ).json();
+  assert.equal(hidden.total, 0);
+  assert.deepEqual(hidden.items, []);
+  const global = await (
+    await request(route + "?q=" + fixture, { session: adminCookie })
+  ).json();
+  assert.equal(global.total, 3);
+  const department = await (
+    await request(route, { session: officerCookie })
+  ).json();
+  assert.equal(department.total, 2);
+  assert.ok(
+    department.items.some((row: { id: string }) => row.id === extra.id),
+  );
+});
+
+test("successful login does not exhaust the shared peer budget", async () => {
+  const key = digest("login:ip:127.0.0.1");
+  const before =
+    (await db.authThrottle.findUnique({ where: { key } }))?.attempts ?? 0;
+  for (let i = 0; i < 41; i++)
+    await login(i % 2 ? administrator.email : officer.email);
+  assert.equal(
+    (await db.authThrottle.findUniqueOrThrow({ where: { key } })).attempts,
+    before,
+  );
+});
+
+test("correct credentials still work after ten failures", async () => {
+  const email = `availability-${fixture.toLowerCase()}@example.test`;
+  await db.user.create({
+    data: { email, passwordHash: await hashPassword(passphrase) },
+  });
+  for (let i = 0; i < 10; i++)
+    assert.equal(
+      (
+        await request("/auth/login", {
+          method: "POST",
+          data: { email: email.toUpperCase(), password: randomUUID() },
+        })
+      ).status,
+      401,
+    );
+  await login(email);
+});
+
+test("trusted peer accepts only one validated address", () => {
+  const ip = "127.0.0.1";
+  const source = (value: string | string[], peer = ip) =>
+    clientAddress(
+      { ip, headers: { "x-real-ip": value, "x-forwarded-for": "192.0.2.10" } },
+      peer,
+    );
+  assert.equal(source("192.0.2.1", ""), ip);
+  assert.equal(source("192.0.2.1", "192.0.2.2"), ip);
+  assert.equal(source("192.0.2.1, 192.0.2.2"), ip);
+  assert.equal(source(["192.0.2.1"]), ip);
+  assert.equal(source("::ffff:192.0.2.1", "::ffff:127.0.0.1"), "192.0.2.1");
+  assert.equal(source("2001:0db8::1"), "2001:db8::1");
+});
+
+// Use the limiter's clock even when the test runner and database differ.
+async function fillBudget(key: string, attempts: number) {
+  await db.$executeRaw`
+    INSERT INTO "AuthThrottle" ("key","attempts","windowEndsAt")
+    VALUES (${key},${attempts},now()+interval '1 minute')
+    ON CONFLICT ("key") DO UPDATE SET "attempts"=EXCLUDED."attempts", "windowEndsAt"=EXCLUDED."windowEndsAt"
+  `;
+}
+
+test("concurrent retries are paced and blocked requests do not consume other budgets", async () => {
+  const account = fixture + "@example.test";
+  const ip = "192.0.2.40";
+  const reserve = (peer: string, name: string) =>
+    db.$transaction((tx) => reserveAttempts(tx, "login", peer, name));
+  const key = digest("login:account:" + account);
+  await fillBudget(key, 10);
+  const results = await Promise.allSettled([
+    reserve(ip, account),
+    reserve("192.0.2.41", account),
+  ]);
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+  const denied = results.find((r) => r.status === "rejected");
+  assert.equal(denied?.reason.getStatus(), 429);
+  assert.equal(
+    (await db.authThrottle.findUniqueOrThrow({ where: { key } })).attempts,
+    11,
+  );
+  assert.equal((await reserve(ip, "another-" + account)).limited, false);
+  const spray = "192.0.2.45";
+  const sourceKey = digest("login:ip:" + spray);
+  await fillBudget(sourceKey, 40);
+  assert.equal((await reserve(spray, "one-" + account)).limited, true);
+  await assert.rejects(reserve(spray, "two-" + account), { status: 429 });
+  assert.equal((await reserve("192.0.2.46", "two-" + account)).limited, false);
+});
+
 test("CSRF, invalid login, rate limits and logout revoke server-side access", async () => {
   const forged = await request("/auth/logout", {
     method: "POST",
@@ -255,9 +414,7 @@ test("CSRF, invalid login, rate limits and logout revoke server-side access", as
   const key = digest(
     `login:account:throttle-${fixture.toLowerCase()}@example.test`,
   );
-  await db.authThrottle.create({
-    data: { key, attempts: 10, windowEndsAt: new Date(Date.now() + 60000) },
-  });
+  await fillBudget(key, 10);
   assert.equal(
     (
       await request("/auth/login", {
