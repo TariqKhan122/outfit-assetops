@@ -20,7 +20,27 @@ Initial baseline 53626a2 on main. QA-03 started from cc435c9. Sources are the Cl
 | SRS-03 | Section 15 | Administrator stock authority | [Reconciled against page 12](../security/permissions.md#administrator-reconciliation-pending-srs-03). Stakeholder approval pending for stock write exceptions and global reads. No access changes. |
 | SRS-04 | QA-10 | Repository templates | Added local pull request, bug report, and feature request templates in QA-04. |
 | SRS-05 | QA-07 | API error documentation | Corrected locally. [API contract](../api/phase-02.md#generated-contract-qa-03) documents all 111 operations with status-specific responses and correlation headers. |
-| SRS-06 | Section 15 | Per-service coverage | Reported gaps unconfirmed independently. No coverage rerun. |
+| SRS-06 | Section 15 | Per-service coverage | QA-05 targeted dashboard failure recovery. Existing QA-01 and hosted main evidence cover the scoped custody picker, shared-client login capacity and dashboard report parity. Current per-service percentages remain unmeasured. |
+| Performance | Section 11 | Dashboard errors under concurrent load | The attached report recorded 28 errors in 300 calls at 4,011 ms p95. QA-05 did not reproduce them. Local targets passed, and the original failure cause and pilot capacity remain unverified. |
+
+## QA-05 performance and acceptance evidence
+
+Started from verified main `afa22f7af8fa0eeb5f0cba99c912c2892da6e265`. The backend build passed and all 12 migrations applied to a fresh, disposable loopback PostgreSQL cluster. The unchanged [benchmark](../../backend/src/test/performance.ts) ran once on Windows build 26100 with Node 26.13.0, PostgreSQL 19.0, four logical CPUs and 16 GiB RAM. It used 10,000 fictional assets and 50,000 movements, with 100 authenticated clients and 300 timed requests per route after warm-up.
+
+| Route | p95 | Target | Errors |
+| --- | ---: | ---: | ---: |
+| Serialized register | 317 ms | <500 ms | 0 |
+| Stock balances | 244 ms | <500 ms | 0 |
+| Bounded movement report | 928 ms | <2,000 ms | 0 |
+| Dashboard | 1,813 ms | <2,000 ms | 0 |
+
+The dashboard met the local threshold with 187 ms of headroom. Because the prior environment and failure cause were unverified here, this run establishes local performance for the tested workload only. No application or security change was justified.
+
+A targeted Chromium check injected a single dashboard HTTP 503 through a fictional API fixture. The error appeared with an alert role, the KPI stayed hidden, and activating Retry dashboard with Enter cleared the alert and restored the KPI on the next response. This verifies client recovery for that failure, independently of the load benchmark.
+
+- **AC-12 open.** Local API targets passed for the listed endpoints. Pilot infrastructure performance, physical Android and iPhone checks, and manual NVDA, TalkBack and VoiceOver verification remain outstanding.
+- **AC-13 open.** Earlier local restore and rollback evidence is retained. Authorized staging deployment and migration, ingress/TLS, scanner and attachment recovery, backup alerts, rollback and observability still require infrastructure evidence. Hosting, retention, service targets and cutover require owner approval.
+- **Coverage and policy.** Current per-service branch percentages, all role/device permutations and live scanner recovery were not measured in QA-05. Existing evidence remains linked in the register. Duplicate category names, past requested dates, vendor contact formatting, administrator stock authority and public repository authorization remain stakeholder decisions.
 
 ## QA-04 accessibility evidence
 
