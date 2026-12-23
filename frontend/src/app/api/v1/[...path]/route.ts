@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { readApiOrigin } from "../../../../lib/environment";
 
 type Context = { params: Promise<{ path: string[] }> };
@@ -16,6 +17,15 @@ async function forward(request: Request, { params }: Context) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
+  // Only enable behind a private ingress that overwrites X-Real-IP.
+  const client = request.headers.get("x-real-ip");
+  if (
+    process.env.ASSETOPS_TRUST_INGRESS === "true" &&
+    client &&
+    isIP(client) &&
+    !client.includes("%")
+  )
+    headers.set("x-real-ip", client);
   try {
     const hasBody =
       request.method !== "GET" &&

@@ -8,6 +8,7 @@ import {
   Res,
 } from "@nestjs/common";
 import { ApiBody, ApiCookieAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import { clientAddress } from "./client-address";
 import { AuthService } from "./auth.service";
 import { email, password, record, text } from "./input";
 import { type ApiRequest, CurrentUser, type Principal, Public } from "./policy";
@@ -46,7 +47,7 @@ export class AuthController {
       await this.auth.login(
         email(body.email),
         password(body.password, 1),
-        request.ip,
+        clientAddress(request),
       ),
     );
   }
@@ -95,14 +96,13 @@ export class AuthController {
     @Res({ passthrough: true }) response: CookieResponse,
   ) {
     const body = record(input);
-    await this.auth.throttle(`change:ip:${request.ip}`, 25);
-    await this.auth.throttle(`change:user:${principal.id}`, 10);
     response.setHeader(
       "Set-Cookie",
       await this.auth.changePassword(
         principal,
         password(body.currentPassword, 1),
         password(body.newPassword),
+        clientAddress(request),
       ),
     );
   }
@@ -125,7 +125,7 @@ export class AuthController {
     await this.auth.redeem(
       text(body.token, "token", 43),
       password(body.password),
-      request.ip,
+      clientAddress(request),
     );
   }
 }

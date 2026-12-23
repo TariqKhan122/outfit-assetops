@@ -1,3 +1,4 @@
+import { reserveAttempts, rateLimited } from "./attempts";
 import { writeAudit } from "../../database/write-audit";
 import {
   ConflictException,
@@ -65,28 +66,29 @@ function event(
 export class AuthService {
   constructor(private readonly db: Database) {}
 
-  async throttle(key: string, limit: number) {
-    const [row] = await this.db.client.$queryRaw<{ attempts: number }[]>`
-      INSERT INTO "AuthThrottle" ("key", "attempts", "windowEndsAt")
-      VALUES (${digest(key)}, 1, now() + interval '15 minutes')
-      ON CONFLICT ("key") DO UPDATE SET
-        "attempts" = CASE WHEN "AuthThrottle"."windowEndsAt" <= now() THEN 1 ELSE LEAST("AuthThrottle"."attempts" + 1, 1000) END,
-        "windowEndsAt" = CASE WHEN "AuthThrottle"."windowEndsAt" <= now() THEN now() + interval '15 minutes' ELSE "AuthThrottle"."windowEndsAt" END
-      RETURNING "attempts"
-    `;
-    if (row.attempts > limit) {
-      await event(this.db.client, "AUTH_THROTTLED");
-      throw new HttpException("Too many attempts. Try again later.", 429);
+  private async reserve(
+    action: "login" | "change" | "redeem",
+    ip: string,
+    account?: string,
+  ) {
+    try {
+      return await this.db.client.$transaction((tx) =>
+        reserveAttempts(tx, action, ip, account),
+      );
+    } catch (error) {
+      if (error instanceof HttpException && error.getStatus() === 429)
+        await event(this.db.client, "AUTH_THROTTLED");
+      throw error;
     }
   }
 
   async login(email: string, password: string, ip: string) {
-    await this.throttle(`login:ip:${ip}`, 40);
-    await this.throttle(`login:account:${email}`, 10);
+    const attempt = await this.reserve("login", ip, email);
     const user = await this.db.client.user.findUnique({ where: { email } });
     const authenticated = await verifyPassword(password, user?.passwordHash);
     if (!authenticated || !user?.active) {
       await event(this.db.client, "LOGIN_FAILED", user?.id);
+      if (attempt.limited) throw rateLimited();
       throw new UnauthorizedException("Invalid credentials.");
     }
 
@@ -103,6 +105,7 @@ export class AuthService {
           expiresAt: new Date(Date.now() + SESSION_SECONDS * 1000),
         },
       });
+      await attempt.refund(tx);
       await event(tx, "LOGIN_SUCCEEDED", user.id, user.id);
     });
     return cookie(token, SESSION_SECONDS);
@@ -123,7 +126,9 @@ export class AuthService {
     principal: Principal,
     oldPassword: string,
     newPassword: string,
+    ip: string,
   ) {
+    const attempt = await this.reserve("change", ip, principal.id);
     const user = await this.db.client.user.findUnique({
       where: { id: principal.id },
     });
@@ -142,13 +147,14 @@ export class AuthService {
       if (!changed.count)
         throw new ConflictException("Credentials changed. Sign in again.");
       await revoke(tx, user.id);
+      await attempt.refund(tx);
       await event(tx, "PASSWORD_CHANGED", user.id, user.id);
     });
     return cookie("", 0);
   }
 
   async redeem(token: string, password: string, ip: string) {
-    await this.throttle(`redeem:ip:${ip}`, 25);
+    const attempt = await this.reserve("redeem", ip);
     const tokenHash = digest(token);
     const candidate = await this.db.client.accessToken.findUnique({
       where: { tokenHash },
@@ -175,6 +181,7 @@ export class AuthService {
         data: { passwordHash },
       });
       await revoke(tx, candidate.userId);
+      await attempt.refund(tx);
       await event(
         tx,
         "ACCESS_TOKEN_REDEEMED",
