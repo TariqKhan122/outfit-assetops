@@ -33,10 +33,6 @@ export class CustodyController {
   ) {
     return this.requests.list(requestActor(actor, query.desk), query);
   }
-  @Get("hr-overview")
-  hrOverview(@CurrentUser() actor: Principal) {
-    return this.requests.overview(actor);
-  }
   @Get("requests/:id/availability")
   availability(
     @CurrentUser() actor: Principal,

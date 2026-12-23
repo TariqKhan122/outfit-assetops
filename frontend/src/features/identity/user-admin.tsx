@@ -17,7 +17,6 @@ const roles = [
   "INVENTORY",
   "PROCUREMENT",
   "MANAGER",
-  "HR",
   "IT",
   "EMPLOYEE",
   "AUDITOR",
@@ -134,7 +133,7 @@ function GrantEditor({
                     value={role}
                     disabled={role === "EMPLOYEE" && !user.employeeId}
                   >
-                    {role.toLowerCase()}
+                    {role === "MANAGER" ? "HR Officer" : role.toLowerCase()}
                   </option>
                 ))}
               </select>
@@ -180,26 +179,24 @@ function GrantEditor({
                       ))}
                   </select>
                 </label>
-                {grant.role !== "HR" && (
-                  <label>
-                    Location{" "}
-                    <select
-                      value={grant.locationId}
-                      onChange={(event) =>
-                        patch(grant.key, { locationId: event.target.value })
-                      }
-                    >
-                      <option value="">All permitted locations</option>
-                      {options.locations
-                        .filter((option) => option.siteId === grant.siteId)
-                        .map((option) => (
-                          <option key={option.id} value={option.id}>
-                            {option.name}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                )}
+                <label>
+                  Location{" "}
+                  <select
+                    value={grant.locationId}
+                    onChange={(event) =>
+                      patch(grant.key, { locationId: event.target.value })
+                    }
+                  >
+                    <option value="">All permitted locations</option>
+                    {options.locations
+                      .filter((option) => option.siteId === grant.siteId)
+                      .map((option) => (
+                        <option key={option.id} value={option.id}>
+                          {option.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
               </>
             )}
             <button

@@ -1,6 +1,5 @@
 "use client";
 
-import { queues, type QueueCounts } from "../custody/queues";
 import Link from "next/link";
 import { useState } from "react";
 import { Feedback } from "../inventory/inventory-ui";
@@ -36,10 +35,6 @@ const icons: Record<string, string> = {
 };
 
 const roleFocus: Record<string, [string, string]> = {
-  HR: [
-    "Human resources",
-    "Review employee requests, check stock, and coordinate handovers in the HR resource desk.",
-  ],
   ADMIN: [
     "Administration",
     "Review inventory health, approval queues, and work across the office.",
@@ -53,7 +48,7 @@ const roleFocus: Record<string, [string, string]> = {
     "Check equipment in your custody and return deadlines.",
   ],
   MANAGER: [
-    "Approval desk",
+    "HR Officer",
     "Review pending decisions, outstanding equipment, and incoming orders.",
   ],
   PROCUREMENT: [
@@ -101,15 +96,10 @@ const shortcuts: Record<string, [string, string][]> = {
     ["procurement", "Purchasing"],
     ["inventory", "Catalog"],
   ],
-  HR: [
-    ["hr?queue=REVIEW", "Review requests"],
-    ["hr?queue=FULFILL", "Handovers"],
-  ],
 };
+
 function destination(key: string) {
-  return queues.some((q) => q.key === key)
-    ? "/workspace/hr?queue=" + key
-    : "/workspace/insights?metric=" + key;
+  return "/workspace/insights?metric=" + key;
 }
 
 export function OperationsDashboard({
@@ -122,22 +112,14 @@ export function OperationsDashboard({
   canStock: boolean;
 }) {
   const [revision, setRevision] = useState(0);
-  const hasHr = roles.includes("HR");
-  const other = roles.find((r) => r !== "HR");
-  const [showDesk, setShowDesk] = useState(true);
-  const hr = hasHr && (showDesk || !other);
-  const primary = hr ? "HR" : (other ?? "");
+  const primary = roles[0] ?? "";
   const actions = shortcuts[primary]?.filter(
     ([path]) =>
       (path !== "access" || canManage) &&
       (path !== "stock-control" || canStock),
   );
-  const summary = useData<QueueCounts>(
-    hr ? "/custody/hr-overview" : null,
-    revision,
-  );
-  const general = useData<{ metrics: Metric[] }>(
-    hr ? null : "/insights/dashboard",
+  const dashboard = useData<{ metrics: Metric[] }>(
+    "/insights/dashboard",
     revision,
   );
   const inbox = useData<Page<Notice> & { unread: number }>(
@@ -145,25 +127,14 @@ export function OperationsDashboard({
     revision,
   );
   const order = [...new Set(roles.flatMap((role) => priorities[role] ?? []))];
-  const dashboard = hr ? summary : general;
-  const counts = summary?.data;
-  const metrics: Metric[] = hr
-    ? counts
-      ? queues.map((q) => ({
-          key: q.key,
-          label: q.label,
-          count: counts[q.field],
-        }))
-      : []
-    : (general?.data?.metrics ?? []);
+  const metrics = dashboard?.data?.metrics ?? [];
   const ordered = [
     ...order.flatMap((key) => metrics.filter((metric) => metric.key === key)),
     ...metrics.filter((metric) => !order.includes(metric.key)),
   ];
-  const highlights = ordered.slice(0, hr ? 5 : 4);
+  const highlights = ordered.slice(0, 4);
   const queue = ordered.filter(
-    ({ key, count }) =>
-      (hr ? key !== "FULFILLED" : attention.has(key)) && count > 0,
+    ({ key, count }) => attention.has(key) && count > 0,
   );
   const maximum = Math.max(1, ...highlights.map((metric) => metric.count));
   const focus = roleFocus[primary];
@@ -175,21 +146,11 @@ export function OperationsDashboard({
           <h1>Workspace</h1>
           <p>{focus?.[1] ?? "Review your authorized operational activity."}</p>
         </div>
-        <Link href={hr ? "/workspace/hr" : "/workspace/insights"}>
-          {hr ? "Open HR resource desk" : "View reports"}{" "}
-          <WorkspaceIcon name="arrow" />
+        <Link href="/workspace/insights">
+          View reports <WorkspaceIcon name="arrow" />
         </Link>
       </section>
       <nav className="quick-links" aria-label="Quick actions">
-        {hasHr && other && (
-          <button
-            className="secondary"
-            type="button"
-            onClick={() => setShowDesk(!showDesk)}
-          >
-            {hr ? "Show operations" : "Show HR requests"}
-          </button>
-        )}
         {actions?.map(([path, title]) => (
           <Link key={path} href={"/workspace/" + path}>
             {title}
@@ -225,13 +186,7 @@ export function OperationsDashboard({
                 href={destination(metric.key)}
               >
                 <span className="kpi-icon">
-                  <WorkspaceIcon
-                    name={
-                      icons[metric.key] ??
-                      queues.find((q) => q.key === metric.key)?.icon ??
-                      "home"
-                    }
-                  />
+                  <WorkspaceIcon name={icons[metric.key] ?? "home"} />
                 </span>
                 <strong>{metric.count.toLocaleString()}</strong>
                 <span>{metric.label}</span>
@@ -266,13 +221,7 @@ export function OperationsDashboard({
                 {queue.map((metric) => (
                   <li key={metric.key}>
                     <Link href={destination(metric.key)}>
-                      <WorkspaceIcon
-                        name={
-                          icons[metric.key] ??
-                          queues.find((q) => q.key === metric.key)?.icon ??
-                          "home"
-                        }
-                      />
+                      <WorkspaceIcon name={icons[metric.key] ?? "home"} />
                       <span>{metric.label}</span>
                       <span className="inventory-status" data-state="pending">
                         {metric.count.toLocaleString()}
@@ -340,13 +289,9 @@ export function OperationsDashboard({
           className="inventory-section"
           aria-labelledby="equipment-heading"
         >
-          <h2 id="equipment-heading">
-            {hr ? "Request activity" : "Operational snapshot"}
-          </h2>
+          <h2 id="equipment-heading">Operational snapshot</h2>
           <p className="dashboard-section-description">
-            {hr
-              ? "Queues can overlap. Select a queue to open the matching requests."
-              : "Select a measure to view its records. Counts can overlap."}
+            Select a measure to view its records. Counts can overlap.
           </p>
           <ul className="dashboard-bars">
             {highlights.map((metric) => (

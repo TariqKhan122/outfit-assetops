@@ -399,7 +399,7 @@ export class OpeningService {
         const location = await activeLocation(tx, batch.locationId);
         if (!mayReview(actor, location) || batch.submittedById === actor.id)
           throw new ForbiddenException(
-            "An independent manager with inventory location scope is required.",
+            "An independent HR Officer with inventory location scope is required.",
           );
         const wanted = decision === "APPROVE" ? "POSTED" : "REJECTED";
         if (batch.status !== "SUBMITTED") {

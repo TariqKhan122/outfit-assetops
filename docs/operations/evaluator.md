@@ -7,7 +7,7 @@ Prepare an isolated local database ending in `_demo` or `_test` and use the fict
 | Samira Qureshi, administrator | View the workspace, directory and role grants. Review the permissions and Lahore defaults. | Account scopes and functional navigation. |
 | Zayan Mir, inventory | Search for `DEMO-LHR-0002`, open history, verify the label and check the paper balance. | Asset lookup and opening stock with a corresponding ledger reference. |
 | Noor Gill, employee | Submit a supply request and review existing custody. | Scoped requests and custody, with unrelated resources hidden. |
-| Mira Siddiqui, manager | Review a request within scope and check the approval history. | Independent approval recorded with a decision and actor. |
+| Mira Siddiqui, HR Officer | Review a request within scope and check the approval history. | Independent approval recorded with a decision and actor. |
 | Hamza Naveed, procurement | Link a shortage to procurement, then record a partial receipt. | The remaining quantity and receipt history reconcile. |
 | Asad Saleem, IT | Review lifecycle work for a scoped asset. | Maintenance history and transition controls reflect the asset state. |
 

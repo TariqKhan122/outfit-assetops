@@ -545,7 +545,7 @@ export class CustodyService {
         !hasGrant(actor, ["MANAGER"], scope)
       )
         throw new ForbiddenException(
-          "An independent scoped manager is required.",
+          "An independent scoped HR Officer is required.",
         );
       if (entry.status !== "PENDING") {
         const expected = decision === "COMPLETE" ? "COMPLETED" : "REJECTED";

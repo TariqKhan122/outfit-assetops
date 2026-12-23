@@ -17,15 +17,13 @@ const roleNames: Record<string, string> = {
   ADMIN: "Administrator",
   INVENTORY: "Inventory",
   EMPLOYEE: "Employee",
-  MANAGER: "Manager",
+  MANAGER: "HR Officer",
   PROCUREMENT: "Procurement",
   IT: "IT",
   AUDITOR: "Auditor",
-  HR: "Human resources",
 };
 
 const navigation = [
-  { path: "/hr", title: "HR resource desk", icon: "custody" },
   { path: "/directory", title: "Directory", icon: "profile" },
   { path: "/access", title: "User access", icon: "orders" },
   { path: "/account", title: "Account settings", icon: "profile" },
@@ -74,18 +72,12 @@ export function WorkspaceFrame({
     ),
   );
   const visible = navigation.filter(({ icon, path }) => {
-    if (path === "/hr")
-      return user.grants.some((grant) => grant.role === "HR" && grant.siteId);
     if (path === "/directory") return canViewDirectory(user);
     if (path === "/access") return canManageAccess(user);
     if (path === "/account") return false;
     if (icon === "stock") return canStock;
     if (icon === "maintenance") return canMaintain;
-    return (
-      icon === "home" ||
-      icon === "insights" ||
-      roles.some((role) => role !== "HR")
-    );
+    return icon === "home" || icon === "insights" || roles.length > 0;
   });
   const active = navigation.find(
     ({ path }) => pathname === "/workspace" + path,

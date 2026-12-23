@@ -124,7 +124,7 @@ export class AccessGuard implements CanActivate {
           'departmentId', g."departmentId", 'locationId', g."locationId"
         ) ORDER BY g.id) AS grants
         FROM "RoleGrant" g JOIN "Role" r ON r.id = g."roleId"
-        WHERE g."userId" = u.id
+        WHERE g."userId" = u.id AND r.code <> 'HR'
       ) g ON true
       WHERE s."tokenHash" = ${tokenHash} AND s."revokedAt" IS NULL
         AND s."expiresAt" > statement_timestamp() AND u.active

@@ -49,6 +49,7 @@ export class UsersController {
         select: {
           ...safeUser,
           roleGrantByUser: {
+            where: { role: { code: { not: "HR" } } },
             select: {
               id: true,
               role: { select: { code: true } },
@@ -187,6 +188,7 @@ export class UsersController {
       const grant = record(item);
       if (
         typeof grant.role !== "string" ||
+        grant.role === "HR" ||
         !Object.values(RoleCode).includes(grant.role as RoleCode)
       )
         throw new BadRequestException("Unknown role.");
@@ -197,8 +199,7 @@ export class UsersController {
       const global = role === "ADMIN" || role === "EMPLOYEE";
       if (
         (global && (siteId || departmentId || locationId)) ||
-        (!global && !siteId) ||
-        (role === "HR" && locationId)
+        (!global && !siteId)
       )
         throw new BadRequestException("Invalid role scope.");
       return { role, siteId, departmentId, locationId };
@@ -251,7 +252,9 @@ export class UsersController {
         )
           throw new BadRequestException("Invalid location scope.");
       }
-      await tx.roleGrant.deleteMany({ where: { userId: id } });
+      await tx.roleGrant.deleteMany({
+        where: { userId: id, role: { code: { not: "HR" } } },
+      });
       for (const { role, ...scope } of scopes) {
         await tx.roleGrant.create({
           data: {
