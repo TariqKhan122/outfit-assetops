@@ -127,4 +127,8 @@ Dates on operational reports use the office timezone. Audit dates and CSV timest
 
 ## HR resource request authorization
 
-HR may view submitted and later employee requests at its granted site and optional department, review independently, check scoped stock, and post request-linked fulfillments or shortages. An HR grant alone provides no direct issue, stock adjustment, receiving, purchase approval, or user administration. See the [proposed HR policy](../requirements/hr-resource-requests.md).
+The **HR Officer** is the display name of the existing `MANAGER` role, not a separate role. In the shared Requests & custody workspace, an HR Officer may review employee requests within the granted site and any department restriction, check stock within applicable scope, and independently approve or reject requests. A decision requires a reason; the applicant cannot approve their own request.
+
+Request-linked fulfillment, stock handover and shortage-to-procurement initiation require an `INVENTORY` grant covering the employee department and source location. HR Officer approval alone does not authorize these actions. Purchasing approvals, receiving, stock adjustments and user administration remain subject to their respective permission rules above.
+
+The legacy `HR` grant is ignored in session authorization and cannot be newly assigned. Its historical records are retained, but it confers no independent authority. The redundant HR desk and overview endpoint are retired. See the [HR resource request policy](../requirements/hr-resource-requests.md).
